@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-files-path name="download_files" path="SeamlessShare" />
+    <external-cache-path name="external_cache" path="." />
+    <cache-path name="internal_cache" path="." />
+    <!-- Dossiers publics où StorageUtils enregistre les fichiers reçus -->
+    <external-path name="public_pictures" path="Pictures/SeamlessShare" />
+    <external-path name="public_movies" path="Movies/SeamlessShare" />
+    <external-path name="public_downloads" path="Download/SeamlessShare" />
+</paths>

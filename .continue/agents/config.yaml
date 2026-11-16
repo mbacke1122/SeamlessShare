@@ -1,0 +1,31 @@
+models:
+  - title: "Qwen 2.5 Coder (Code/UI)"
+    provider: ollama
+    model: "qwen2.5-coder:7b"
+  - title: "DeepSeek R1 (Raisonnement)"
+    provider: ollama
+    model: "deepseek-r1:7b"
+  - title: "Mistral (Documentation/Rapport)"
+    provider: ollama
+    model: "mistral:latest"
+  - title: "Mathstral (Optimisation)"
+    provider: ollama
+    model: "mathstral:latest"
+
+tabAutocompleteModel:
+  title: "Qwen 2.5 Coder Autocomplete"
+  provider: ollama
+  model: "qwen2.5-coder:7b"
+
+contextProviders:
+  - name: code
+  - name: docs
+  - name: openFiles
+
+slashCommands:
+  - name: edit
+    description: Modifier le code sélectionné
+  - name: comment
+    description: Ajouter des commentaires au code
+  - name: share
+    description: Exporter la conversation
