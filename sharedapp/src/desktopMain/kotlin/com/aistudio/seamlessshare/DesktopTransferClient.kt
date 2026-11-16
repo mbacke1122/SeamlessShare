@@ -95,7 +95,7 @@ class DesktopTransferClient(
             val dataOut = DataOutputStream(BufferedOutputStream(conn.getOutputStream()))
 
             // 1. Poignée de main (engagement, code de vérification)
-            val localDeviceName = System.getenv("COMPUTERNAME") ?: System.getenv("HOSTNAME") ?: "Windows PC"
+            val localDeviceName = com.aistudio.seamlessshare.network.desktopDeviceName()
             val session = TransferProtocol.handshakeAsSender(dataIn, dataOut, localDeviceName, rsaKeyPair)
 
             // L'utilisateur doit confirmer que le code est le même sur l'autre appareil : rien

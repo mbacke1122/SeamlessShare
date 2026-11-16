@@ -65,7 +65,17 @@ class TransferService : Service() {
         return newServer.start()
     }
 
+    @Volatile private var sendCancelled = false
+
+    /** Interrompt l'envoi et la réception en cours ; les deux côtés gèrent la fermeture du socket. */
+    fun cancelActiveTransfers() {
+        sendCancelled = true
+        client?.cancel()
+        server?.cancelActiveConnection()
+    }
+
     fun sendFile(targetIp: String, targetPort: Int, fileUriStr: String, callback: TransferServer.TransferCallback) {
+        sendCancelled = false
         client = TransferClient(this, rsaKeyPair, callback)
         scope.launch {
             var tempZipFile: java.io.File? = null
@@ -100,6 +110,8 @@ class TransferService : Service() {
                     }
                 }
 
+                // Annulé pendant la compression d'un dossier : on n'ouvre même pas la connexion.
+                if (sendCancelled) return@launch
                 // sendFile ne rend la main qu'une fois le transfert terminé (ou en échec)
                 client?.sendFile(targetIp, targetPort, finalUri, fileName, fileSize)
             } catch (e: Exception) {
@@ -129,6 +141,7 @@ class TransferService : Service() {
     }
 
     fun sendClipboardText(targetIp: String, targetPort: Int, text: String, callback: TransferServer.TransferCallback) {
+        sendCancelled = false
         // Android client for clipboard
         client = TransferClient(this, rsaKeyPair, callback)
         scope.launch {

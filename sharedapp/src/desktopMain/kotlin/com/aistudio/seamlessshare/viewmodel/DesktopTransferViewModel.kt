@@ -3,19 +3,27 @@ package com.aistudio.seamlessshare.viewmodel
 import com.aistudio.seamlessshare.CryptoUtils
 import com.aistudio.seamlessshare.DesktopTransferClient
 import com.aistudio.seamlessshare.DesktopTransferServer
+import com.aistudio.seamlessshare.data.LOCAL_STORAGE_PEER
 import com.aistudio.seamlessshare.data.TransferEntity
+import com.aistudio.seamlessshare.data.mergeHistory
 import com.aistudio.seamlessshare.network.DiscoveryDevice
 import com.aistudio.seamlessshare.ui.SharedTransferViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.prefs.Preferences
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class DesktopTransferViewModel : SharedTransferViewModel {
 
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val rsaKeyPair = CryptoUtils.generateRsaKeyPair()
+    private val prefs: Preferences = Preferences.userRoot().node("com/aistudio/seamlessshare")
 
     private val _activeTransfer = MutableStateFlow(ActiveTransferState())
     override val activeTransfer: StateFlow<ActiveTransferState> = _activeTransfer.asStateFlow()
@@ -24,7 +32,7 @@ class DesktopTransferViewModel : SharedTransferViewModel {
     override val multiTransferState: StateFlow<MultiTransferState> = _multiTransferState.asStateFlow()
 
     private val discoveryManager = com.aistudio.seamlessshare.network.DesktopDiscoveryManager()
-    
+
     override val discoveredDevices: StateFlow<List<DiscoveryDevice>> = discoveryManager.discoveredDevices
     override val isDiscovering: StateFlow<Boolean> = discoveryManager.isDiscovering
 
@@ -40,22 +48,25 @@ class DesktopTransferViewModel : SharedTransferViewModel {
     private val _activeServerPort = MutableStateFlow(-1)
     override val activeServerPort: StateFlow<Int> = _activeServerPort.asStateFlow()
 
-    private val _isWebPortalActive = MutableStateFlow(false)
-    override val isWebPortalActive: StateFlow<Boolean> = _isWebPortalActive.asStateFlow()
+    // Le portail web n'existe que sur Android : sur desktop il reste toujours inactif.
+    override val isWebPortalActive: StateFlow<Boolean> = MutableStateFlow(false)
+    override val webPortalPort: StateFlow<Int> = MutableStateFlow(0)
+    override val webPortalPin: StateFlow<String?> = MutableStateFlow(null)
+    override val webPortalClients: StateFlow<List<String>> = MutableStateFlow(emptyList())
 
-    private val _webPortalPort = MutableStateFlow(8080)
-    override val webPortalPort: StateFlow<Int> = _webPortalPort.asStateFlow()
-
-    private val _webPortalPin = MutableStateFlow<String?>(null)
-    override val webPortalPin: StateFlow<String?> = _webPortalPin.asStateFlow()
-
-    private val _webPortalClients = MutableStateFlow<List<String>>(emptyList())
-    override val webPortalClients: StateFlow<List<String>> = _webPortalClients.asStateFlow()
-
-    private val _currentTheme = MutableStateFlow("System")
+    // Thème mémorisé entre deux lancements ; « System » suit le mode clair/sombre de Windows.
+    private val _currentTheme = MutableStateFlow(prefs.get("theme", "System"))
     override val currentTheme: StateFlow<String> = _currentTheme.asStateFlow()
 
     override val localDeviceName: String = discoveryManager.localDeviceName
+
+    /** Dossier où sont enregistrés les fichiers reçus. */
+    val receiveDirectory: File
+        get() = File(System.getProperty("user.home"), "Downloads/SeamlessShare")
+
+    // Après une annulation, le transfert interrompu signale encore une erreur (socket fermé) :
+    // elle ne doit pas réafficher l'état que l'utilisateur vient de fermer.
+    @Volatile private var cancelRequested = false
 
     // ---- TCP Engine ----
     private val transferCallback = object : DesktopTransferServer.TransferCallback {
@@ -66,6 +77,7 @@ class DesktopTransferViewModel : SharedTransferViewModel {
             onApprove: () -> Unit,
             onReject: () -> Unit
         ) {
+            if (cancelRequested) return
             // Les deux côtés doivent valider le code : l'émetteur le confirme (confirmOutgoingCode),
             // le receveur accepte (approveIncomingTransfer).
             pendingApprove = onApprove
@@ -79,6 +91,7 @@ class DesktopTransferViewModel : SharedTransferViewModel {
         }
 
         override fun onTransferStart(fileName: String, fileSize: Long, isText: Boolean) {
+            if (cancelRequested) return
             _activeTransfer.value = _activeTransfer.value.copy(
                 fileName = fileName,
                 fileSize = fileSize,
@@ -89,6 +102,7 @@ class DesktopTransferViewModel : SharedTransferViewModel {
         }
 
         override fun onProgress(bytesTransferred: Long, totalBytes: Long, speedMbps: Float, etaSeconds: Long) {
+            if (cancelRequested) return
             val progress = if (totalBytes > 0) bytesTransferred.toFloat() / totalBytes else 0f
             _activeTransfer.value = _activeTransfer.value.copy(
                 bytesTransferred = bytesTransferred,
@@ -100,6 +114,7 @@ class DesktopTransferViewModel : SharedTransferViewModel {
         }
 
         override fun onComplete(savedPath: String?) {
+            if (cancelRequested) { cancelRequested = false; return }
             val current = _activeTransfer.value
             val entity = TransferEntity(
                 id = System.currentTimeMillis().toInt(),
@@ -118,15 +133,13 @@ class DesktopTransferViewModel : SharedTransferViewModel {
         }
 
         override fun onError(error: String) {
+            if (cancelRequested) { cancelRequested = false; return }
             _activeTransfer.value = _activeTransfer.value.copy(
                 status = "FAILED",
                 errorMessage = error
             )
         }
     }
-
-    private var pendingApprove: (() -> Unit)? = null
-    private var pendingReject: (() -> Unit)? = null
 
     // Le serveur ne traite que des transferts entrants : on repart d'un état RECEIVE
     // avant de déléguer, sinon la direction par défaut ("SEND") masque Accepter/Refuser.
@@ -138,13 +151,17 @@ class DesktopTransferViewModel : SharedTransferViewModel {
             onApprove: () -> Unit,
             onReject: () -> Unit
         ) {
+            cancelRequested = false
             _activeTransfer.value = ActiveTransferState(direction = "RECEIVE")
             transferCallback.onHandshakeComplete(peerName, peerIp, verificationCode, onApprove, onReject)
         }
     }
 
+    private var pendingApprove: (() -> Unit)? = null
+    private var pendingReject: (() -> Unit)? = null
+
     private val server = DesktopTransferServer(rsaKeyPair, incomingTransferCallback)
-    private var client: DesktopTransferClient? = null
+    @Volatile private var client: DesktopTransferClient? = null
 
     init {
         startReceiveServer()
@@ -152,26 +169,23 @@ class DesktopTransferViewModel : SharedTransferViewModel {
     }
 
     private fun loadFilesFromDisk() {
-        scope.launch(Dispatchers.IO) {
+        scope.launch {
             try {
-                val downloadsDir = File(System.getProperty("user.home"), "Downloads/SeamlessShare")
-                if (downloadsDir.exists()) {
-                    val files = downloadsDir.listFiles()?.filter { it.isFile } ?: emptyList()
-                    val entities = files.mapIndexed { idx, file ->
-                        TransferEntity(
-                            id = idx + 200000,
-                            fileName = file.name,
-                            fileSize = file.length(),
-                            direction = "RECEIVE",
-                            peerName = "Stockage local",
-                            peerIp = "Direct",
-                            timestamp = file.lastModified(),
-                            status = "COMPLETED",
-                            localPath = file.absolutePath
-                        )
-                    }
-                    _transferHistory.value = entities
+                val files = receiveDirectory.listFiles()?.filter { it.isFile } ?: emptyList()
+                val entities = files.mapIndexed { idx, file ->
+                    TransferEntity(
+                        id = idx + 200000,
+                        fileName = file.name,
+                        fileSize = file.length(),
+                        direction = "RECEIVE",
+                        peerName = LOCAL_STORAGE_PEER,
+                        peerIp = "Direct",
+                        timestamp = file.lastModified(),
+                        status = "COMPLETED",
+                        localPath = file.absolutePath
+                    )
                 }
+                _transferHistory.value = mergeHistory(_transferHistory.value, entities)
             } catch (e: Exception) {
                 println("[DesktopVM] Error loading files from disk: ${e.message}")
             }
@@ -185,75 +199,86 @@ class DesktopTransferViewModel : SharedTransferViewModel {
                 _activeServerPort.value = port
                 println("[DesktopVM] Server listening on port $port")
                 discoveryManager.registerService(port)
+                // La recherche tourne en continu : la liste des appareils est toujours à jour.
+                discoveryManager.startDiscovery()
             }
         }
     }
 
     override fun sendFile(targetIp: String, targetPort: Int, filePath: String) {
-        scope.launch(Dispatchers.IO) {
-            var finalFile = java.io.File(filePath)
-            var isZipped = false
-            
-            if (finalFile.isDirectory) {
-                // Zip the directory
-                _activeTransfer.value = ActiveTransferState(
-                    peerIp = targetIp,
-                    status = "ZIPPING",
-                    direction = "SEND"
-                )
-                
+        sendFiles(targetIp, targetPort, listOf(filePath))
+    }
+
+    /**
+     * Envoie un ou plusieurs éléments. Un dossier, ou plusieurs éléments à la fois, partent dans
+     * une seule archive .zip : le destinataire n'a ainsi qu'une demande à accepter.
+     */
+    fun sendFiles(targetIp: String, targetPort: Int, paths: List<String>) {
+        if (paths.isEmpty()) return
+        cancelRequested = false
+        scope.launch {
+            val sources = paths.map(::File).filter { it.exists() }
+            if (sources.isEmpty()) {
+                _activeTransfer.value = ActiveTransferState(status = "FAILED", direction = "SEND", errorMessage = "Fichier introuvable.")
+                return@launch
+            }
+
+            var finalFile = sources.first()
+            var tempZip: File? = null
+            if (sources.size > 1 || finalFile.isDirectory) {
+                _activeTransfer.value = ActiveTransferState(peerIp = targetIp, status = "ZIPPING", direction = "SEND")
                 try {
-                    val tempZip = java.io.File.createTempFile(finalFile.name, ".zip")
-                    tempZip.deleteOnExit()
-                    zipDirectory(finalFile, tempZip)
+                    val archiveName = if (sources.size == 1) finalFile.name else "${sources.size} éléments"
+                    val dir = File(System.getProperty("java.io.tmpdir"), "seamlessshare-${System.nanoTime()}").apply { mkdirs() }
+                    tempZip = File(dir, "$archiveName.zip")
+                    zipSources(sources, tempZip)
                     finalFile = tempZip
-                    isZipped = true
                 } catch (e: Exception) {
-                    println("[DesktopVM] Error zipping folder: ${e.message}")
-                    _activeTransfer.value = ActiveTransferState(status = "FAILED", errorMessage = "Erreur de compression: ${e.message}")
+                    println("[DesktopVM] Error zipping: ${e.message}")
+                    tempZip?.parentFile?.deleteRecursively()
+                    _activeTransfer.value = ActiveTransferState(status = "FAILED", direction = "SEND", errorMessage = "Erreur de compression : ${e.message}")
+                    return@launch
+                }
+                // Annulé pendant la compression : on n'ouvre même pas la connexion.
+                if (cancelRequested) {
+                    cancelRequested = false
+                    tempZip.parentFile?.deleteRecursively()
                     return@launch
                 }
             }
 
-            _activeTransfer.value = ActiveTransferState(
-                peerIp = targetIp,
-                status = "CONNECTING",
-                direction = "SEND"
-            )
-            
-            client = DesktopTransferClient(rsaKeyPair, object : DesktopTransferServer.TransferCallback {
-                // Delegate to the main transferCallback
-                override fun onHandshakeComplete(p: String, ip: String, c: String, oA: () -> Unit, oR: () -> Unit) =
-                    transferCallback.onHandshakeComplete(p, ip, c, oA, oR)
-                override fun onTransferStart(n: String, s: Long, text: Boolean) =
-                    transferCallback.onTransferStart(n, s, text)
-                override fun onProgress(b: Long, t: Long, sp: Float, eta: Long) =
-                    transferCallback.onProgress(b, t, sp, eta)
-                override fun onComplete(p: String?) {
-                    transferCallback.onComplete(p)
-                    if (isZipped) {
-                        try { finalFile.delete() } catch (_: Exception) {}
-                    }
-                }
-                override fun onError(e: String) {
-                    transferCallback.onError(e)
-                    if (isZipped) {
-                        try { finalFile.delete() } catch (_: Exception) {}
-                    }
-                }
-            })
-            
-            client?.sendFile(targetIp, targetPort, finalFile.absolutePath)
+            _activeTransfer.value = ActiveTransferState(peerIp = targetIp, status = "CONNECTING", direction = "SEND")
+            val newClient = DesktopTransferClient(rsaKeyPair, transferCallback)
+            client = newClient
+            try {
+                // sendFile ne rend la main qu'une fois le transfert terminé ou en échec.
+                newClient.sendFile(targetIp, targetPort, finalFile.absolutePath)
+            } finally {
+                tempZip?.parentFile?.deleteRecursively()
+            }
         }
     }
 
-    private fun zipDirectory(sourceDir: java.io.File, zipFile: java.io.File) {
-        java.util.zip.ZipOutputStream(java.io.FileOutputStream(zipFile)).use { zos ->
-            sourceDir.walkTopDown().forEach { file ->
-                if (file.isFile) {
-                    val zipFileName = file.absolutePath.substring(sourceDir.absolutePath.length + 1).replace("\\", "/")
-                    val entry = java.util.zip.ZipEntry(zipFileName)
-                    zos.putNextEntry(entry)
+    private fun zipSources(sources: List<File>, zipFile: File) {
+        val usedNames = mutableSetOf<String>()
+        fun uniqueName(name: String): String {
+            if (usedNames.add(name)) return name
+            var i = 1
+            while (!usedNames.add("$name ($i)")) i++
+            return "$name ($i)"
+        }
+        ZipOutputStream(zipFile.outputStream().buffered()).use { zos ->
+            for (source in sources) {
+                // Un dossier envoyé seul est mis à plat ; sinon chaque élément garde son nom.
+                val rootName = if (sources.size == 1 && source.isDirectory) "" else uniqueName(source.name)
+                source.walkTopDown().filter { it.isFile }.forEach { file ->
+                    val relative = file.relativeTo(source).invariantSeparatorsPath
+                    val entryName = when {
+                        rootName.isEmpty() -> relative
+                        source.isFile -> rootName
+                        else -> "$rootName/$relative"
+                    }
+                    zos.putNextEntry(ZipEntry(entryName))
                     file.inputStream().use { it.copyTo(zos) }
                     zos.closeEntry()
                 }
@@ -262,22 +287,35 @@ class DesktopTransferViewModel : SharedTransferViewModel {
     }
 
     override fun sendClipboardText(targetIp: String, targetPort: Int, text: String) {
+        cancelRequested = false
         _activeTransfer.value = ActiveTransferState(
             peerIp = targetIp,
             status = "CONNECTING",
             direction = "SEND"
         )
-        client = DesktopTransferClient(rsaKeyPair, transferCallback)
+        val newClient = DesktopTransferClient(rsaKeyPair, transferCallback)
+        client = newClient
         scope.launch {
-            client?.sendClipboardText(targetIp, targetPort, text)
+            newClient.sendClipboardText(targetIp, targetPort, text)
         }
     }
 
-    override fun setTheme(theme: String) { _currentTheme.value = theme }
+    override fun setTheme(theme: String) {
+        _currentTheme.value = theme
+        try { prefs.put("theme", theme) } catch (_: Exception) {}
+    }
+
     override fun toggleDiscovery() {
         if (isDiscovering.value) discoveryManager.stopDiscovery() else discoveryManager.startDiscovery()
     }
-    override fun toggleWebPortal() { _isWebPortalActive.value = !_isWebPortalActive.value }
+
+    /** Vide la liste et relance la recherche des appareils. */
+    fun refreshDiscovery() = discoveryManager.restartDiscovery()
+
+    override fun toggleWebPortal() {
+        // Pas de portail web sur desktop (voir isWebPortalActive).
+    }
+
     override fun updateDirectIp(ip: String) { _directTargetIp.value = ip }
     override fun getWifiGatewayDevice(): DiscoveryDevice? = null
 
@@ -305,6 +343,15 @@ class DesktopTransferViewModel : SharedTransferViewModel {
         _activeTransfer.value = ActiveTransferState()
     }
 
+    override fun cancelActiveTransfer() {
+        cancelRequested = true
+        client?.cancel()
+        server.cancelActiveConnection()
+        pendingApprove = null
+        pendingReject = null
+        _activeTransfer.value = ActiveTransferState()
+    }
+
     override fun rejectIncomingTransfer() {
         pendingReject?.invoke()
         pendingApprove = null
@@ -317,5 +364,13 @@ class DesktopTransferViewModel : SharedTransferViewModel {
     override fun clearAllHistory() { _transferHistory.value = emptyList() }
     override fun deleteHistoryItem(id: Int) {
         _transferHistory.value = _transferHistory.value.filter { it.id != id }
+    }
+
+    /** Arrête proprement le serveur et l'annonce sur le réseau (à la fermeture de l'application). */
+    fun close() {
+        try { client?.cancel() } catch (_: Exception) {}
+        server.stop()
+        discoveryManager.close()
+        scope.cancel()
     }
 }

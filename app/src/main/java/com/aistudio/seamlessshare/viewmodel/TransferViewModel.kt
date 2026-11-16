@@ -14,7 +14,10 @@ import com.aistudio.seamlessshare.TransferClient
 import com.aistudio.seamlessshare.TransferServer
 import com.aistudio.seamlessshare.TransferService
 import com.aistudio.seamlessshare.data.StorageUtils
+import com.aistudio.seamlessshare.data.LOCAL_STORAGE_PEER
 import com.aistudio.seamlessshare.data.TransferEntity
+import com.aistudio.seamlessshare.data.mergeHistory
+import com.aistudio.seamlessshare.ui.formatSpeed
 import com.aistudio.seamlessshare.network.DiscoveryDevice
 import com.aistudio.seamlessshare.network.WebPortalServer
 import com.aistudio.seamlessshare.ui.SharedTransferViewModel
@@ -66,6 +69,10 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
     private var pendingApprove: (() -> Unit)? = null
     private var pendingReject: (() -> Unit)? = null
 
+    // Après une annulation, le transfert interrompu signale encore une erreur (socket fermé) :
+    // elle ne doit pas réafficher la fenêtre que l'utilisateur vient de fermer.
+    @Volatile private var cancelRequested = false
+
     private val transferCallback = object : TransferServer.TransferCallback {
         override fun onHandshakeComplete(
             peerName: String,
@@ -74,6 +81,7 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
             onApprove: () -> Unit,
             onReject: () -> Unit
         ) {
+            if (cancelRequested) return
             val isSending = _activeTransfer.value.direction == "SEND"
             // Les deux côtés doivent valider le code : l'émetteur le confirme, le receveur accepte.
             pendingApprove = onApprove
@@ -92,6 +100,7 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
         }
 
         override fun onTransferStart(fileName: String, fileSize: Long, isText: Boolean) {
+            if (cancelRequested) return
             _activeTransfer.value = _activeTransfer.value.copy(
                 fileName = fileName,
                 fileSize = fileSize,
@@ -103,6 +112,7 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
         }
 
         override fun onProgress(bytesTransferred: Long, totalBytes: Long, speedMbps: Float, etaSeconds: Long) {
+            if (cancelRequested) return
             val progress = if (totalBytes > 0) bytesTransferred.toFloat() / totalBytes else 0f
             _activeTransfer.value = _activeTransfer.value.copy(
                 bytesTransferred = bytesTransferred,
@@ -111,10 +121,11 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
                 etaSeconds = etaSeconds,
                 status = "TRANSFERRING"
             )
-            transferService?.updateNotification("Transfert en cours", "${(progress * 100).toInt()}% • $speedMbps Mbps", (progress * 100).toInt())
+            transferService?.updateNotification("Transfert en cours", "${(progress * 100).toInt()} % · ${formatSpeed(speedMbps)}", (progress * 100).toInt())
         }
 
         override fun onComplete(savedPath: String?) {
+            if (cancelRequested) { cancelRequested = false; return }
             val current = _activeTransfer.value
             val entity = TransferEntity(
                 id = System.currentTimeMillis().toInt(),
@@ -134,6 +145,7 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
         }
 
         override fun onError(error: String) {
+            if (cancelRequested) { cancelRequested = false; return }
             _activeTransfer.value = _activeTransfer.value.copy(
                 status = "FAILED",
                 errorMessage = error
@@ -152,6 +164,7 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
             onApprove: () -> Unit,
             onReject: () -> Unit
         ) {
+            cancelRequested = false
             _activeTransfer.value = ActiveTransferState(direction = "RECEIVE")
             transferCallback.onHandshakeComplete(peerName, peerIp, verificationCode, onApprove, onReject)
         }
@@ -251,14 +264,14 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
                         fileName = file.name,
                         fileSize = file.length(),
                         direction = "RECEIVE",
-                        peerName = "Stockage local",
+                        peerName = LOCAL_STORAGE_PEER,
                         peerIp = "Direct",
                         timestamp = file.lastModified(),
                         status = "COMPLETED",
                         localPath = file.absolutePath
                     )
                 }
-                _transferHistory.value = entities
+                _transferHistory.value = mergeHistory(_transferHistory.value, entities)
             } catch (e: Exception) {
                 Log.e("TransferViewModel", "Error loading files from disk: ${e.message}")
             }
@@ -270,6 +283,7 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
     }
 
     override fun sendFile(targetIp: String, targetPort: Int, filePath: String) {
+        cancelRequested = false
         _activeTransfer.value = ActiveTransferState(
             peerIp = targetIp,
             status = "CONNECTING",
@@ -281,6 +295,7 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
     }
 
     override fun sendClipboardText(targetIp: String, targetPort: Int, text: String) {
+        cancelRequested = false
         _activeTransfer.value = ActiveTransferState(
             peerIp = targetIp,
             status = "CONNECTING",
@@ -357,6 +372,15 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
         pendingApprove = null
         pendingReject = null
         _activeTransfer.value = ActiveTransferState()
+    }
+
+    override fun cancelActiveTransfer() {
+        cancelRequested = true
+        transferService?.cancelActiveTransfers()
+        pendingApprove = null
+        pendingReject = null
+        _activeTransfer.value = ActiveTransferState()
+        transferService?.updateNotification("Transfert annulé", "Seamless Share est prêt")
     }
 
     override fun dismissActiveTransferState() { _activeTransfer.value = ActiveTransferState() }

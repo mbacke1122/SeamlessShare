@@ -20,11 +20,14 @@ class DesktopDiscoveryManager {
     private val _isDiscovering = MutableStateFlow(false)
     val isDiscovering: StateFlow<Boolean> = _isDiscovering.asStateFlow()
 
-    val localDeviceName: String = (System.getenv("COMPUTERNAME") ?: System.getenv("HOSTNAME") ?: "Windows PC") + 
-                                  "-" + (1000..9999).random()
+    // Même nom que celui envoyé pendant un transfert (pas de suffixe aléatoire qui changeait à
+    // chaque lancement). En cas de doublon sur le réseau, mDNS renomme lui-même le service.
+    val localDeviceName: String = desktopDeviceName()
     
     private var jmdns: JmDNS? = null
     private var serviceInfo: ServiceInfo? = null
+    @Volatile private var registeredPort = -1
+    @Volatile private var localAddress: String? = null
     
     private val serviceListener = object : ServiceListener {
         override fun serviceAdded(event: ServiceEvent?) {
@@ -38,11 +41,14 @@ class DesktopDiscoveryManager {
         override fun serviceResolved(event: ServiceEvent?) {
             event?.info?.let { info ->
                 println("[$TAG] Service resolved: ${info.name}")
-                if (info.name != localDeviceName) {
-                    val address = info.inet4Addresses.firstOrNull()?.hostAddress 
-                                ?: info.hostAddresses.firstOrNull()
+                val address = info.inet4Addresses.firstOrNull()?.hostAddress
+                    ?: info.hostAddresses.firstOrNull()
+                // On s'exclut soi-même par adresse et port, pas par nom : deux appareils peuvent
+                // porter le même nom (mDNS renomme alors l'un d'eux en « NOM (2) »).
+                val isSelf = info.port == registeredPort && address == localAddress
+                if (!isSelf) {
                     if (address != null && address != "0.0.0.0") {
-                        updateDeviceList(info.name, address, info.port)
+                        updateDeviceList(info.name, address, info.port, info.getPropertyString("platform"))
                     }
                 }
             }
@@ -54,6 +60,7 @@ class DesktopDiscoveryManager {
             try {
                 // Determine a non-loopback address to bind to
                 val localIp = getDesktopIpAddress()
+                localAddress = localIp
                 val localInet = InetAddress.getByName(localIp)
                 // On Windows, JmDNS works better with a proper name and the local IP
                 jmdns = JmDNS.create(localInet, localDeviceName)
@@ -67,8 +74,10 @@ class DesktopDiscoveryManager {
     fun registerService(port: Int) {
         initJmDNS()
         try {
-            serviceInfo = ServiceInfo.create(SERVICE_TYPE, localDeviceName, port, 0, 0, "SeamlessShare Desktop Service")
+            // « platform » permet aux autres appareils d'afficher une icône d'ordinateur.
+            serviceInfo = ServiceInfo.create(SERVICE_TYPE, localDeviceName, port, 0, 0, mapOf("platform" to "desktop"))
             jmdns?.registerService(serviceInfo)
+            registeredPort = port
             println("[$TAG] Registered mDNS service: $localDeviceName on port $port")
         } catch (e: Exception) {
             println("[$TAG] Failed to register service: ${e.message}")
@@ -111,10 +120,16 @@ class DesktopDiscoveryManager {
         _discoveredDevices.value = emptyList()
     }
 
-    private fun updateDeviceList(name: String, ip: String, port: Int) {
+    /** Relance la recherche depuis zéro (liste vidée puis repeuplée). */
+    fun restartDiscovery() {
+        stopDiscovery()
+        startDiscovery()
+    }
+
+    private fun updateDeviceList(name: String, ip: String, port: Int, platform: String?) {
         val currentList = _discoveredDevices.value.toMutableList()
         val existingIndex = currentList.indexOfFirst { it.name == name }
-        val updatedDevice = DiscoveryDevice(name, ip, port, System.currentTimeMillis(), true)
+        val updatedDevice = DiscoveryDevice(name, ip, port, System.currentTimeMillis(), true, platform)
         if (existingIndex >= 0) {
             currentList[existingIndex] = updatedDevice
         } else {
@@ -138,3 +153,7 @@ class DesktopDiscoveryManager {
         jmdns = null
     }
 }
+
+/** Nom de cet ordinateur, utilisé partout (découverte et transferts). */
+fun desktopDeviceName(): String =
+    System.getenv("COMPUTERNAME") ?: System.getenv("HOSTNAME") ?: "Ordinateur"

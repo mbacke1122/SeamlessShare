@@ -5,5 +5,7 @@ data class DiscoveryDevice(
     val ip: String,
     val port: Int = 8282,
     val lastSeen: Long = 0,
-    val isKnown: Boolean = false
+    val isKnown: Boolean = false,
+    /** "android" ou "desktop", annoncé par l'appareil lors de la découverte ; null si inconnu. */
+    val platform: String? = null
 )

@@ -118,7 +118,7 @@ class DesktopTransferServer(
             val dataOut = DataOutputStream(BufferedOutputStream(socket.getOutputStream()))
 
             // 1. Poignée de main (tailles bornées, engagement, code de vérification)
-            val localDeviceName = System.getenv("COMPUTERNAME") ?: System.getenv("HOSTNAME") ?: "Windows PC"
+            val localDeviceName = com.aistudio.seamlessshare.network.desktopDeviceName()
             val session = TransferProtocol.handshakeAsReceiver(dataIn, dataOut, localDeviceName, rsaKeyPair)
             handshakeDone = true
 

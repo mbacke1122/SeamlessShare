@@ -43,6 +43,8 @@ class DiscoveryManager(private val context: Context) {
             serviceName = localDeviceName
             serviceType = SERVICE_TYPE
             setPort(port)
+            // Permet aux autres appareils d'afficher la bonne icône (téléphone / ordinateur).
+            setAttribute("platform", "android")
         }
 
         registrationListener = object : NsdManager.RegistrationListener {
@@ -133,9 +135,10 @@ class DiscoveryManager(private val context: Context) {
                             val name = resolvedServiceInfo.serviceName
                             val hostAddress = resolvedServiceInfo.host.hostAddress ?: ""
                             val port = resolvedServiceInfo.port
+                            val platform = resolvedServiceInfo.attributes["platform"]?.toString(Charsets.UTF_8)
 
                             if (hostAddress.isNotEmpty()) {
-                                updateDeviceList(name, hostAddress, port)
+                                updateDeviceList(name, hostAddress, port, platform)
                             }
                         }
                     })
@@ -168,11 +171,11 @@ class DiscoveryManager(private val context: Context) {
         _isDiscovering.value = false
     }
 
-    private fun updateDeviceList(name: String, ip: String, port: Int) {
+    private fun updateDeviceList(name: String, ip: String, port: Int, platform: String?) {
         val currentList = _discoveredDevices.value.toMutableList()
         val existingIndex = currentList.indexOfFirst { it.name == name }
         
-        val updatedDevice = DiscoveryDevice(name, ip, port)
+        val updatedDevice = DiscoveryDevice(name, ip, port, platform = platform)
         if (existingIndex >= 0) {
             currentList[existingIndex] = updatedDevice
         } else {

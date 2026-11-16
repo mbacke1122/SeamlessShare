@@ -137,6 +137,58 @@ class P2pTransferTest {
     }
 
     @Test
+    fun cancellingMidTransferStopsBothSidesAndLeavesNoPartialFile() {
+        // Fichier assez gros pour être annulé en cours de route (créé sans écrire ses octets).
+        val big = File(source.parentFile, "gros-fichier.bin")
+        java.io.RandomAccessFile(big, "rw").use { it.setLength(600L * 1024 * 1024) }
+        try {
+            val receiver = DesktopTransferViewModel()
+            val sender = DesktopTransferViewModel()
+            waitFor("démarrage du serveur du receveur") { receiver.activeServerPort.value > 0 }
+            sender.sendFile("127.0.0.1", receiver.activeServerPort.value, big.absolutePath)
+            waitFor("demande reçue") { receiver.activeTransfer.value.status == "AWAITING_APPROVAL" }
+            waitFor("code affiché chez l'émetteur") { sender.activeTransfer.value.status == "AWAITING_CODE_CONFIRMATION" }
+            receiver.approveIncomingTransfer()
+            sender.confirmOutgoingCode()
+
+            waitFor("des données commencent à arriver") { receiver.activeTransfer.value.bytesTransferred > 0 }
+            sender.cancelActiveTransfer()
+
+            assertEquals("IDLE", sender.activeTransfer.value.status)
+            waitFor("le receveur voit l'interruption", 10_000) { receiver.activeTransfer.value.status == "FAILED" }
+            Thread.sleep(500)
+            assertEquals("IDLE", sender.activeTransfer.value.status, "l'erreur due à l'annulation ne doit pas réapparaître")
+            assertTrue(receivedFiles().isEmpty(), "le fichier partiel doit être supprimé")
+        } finally {
+            big.delete()
+        }
+    }
+
+    @Test
+    fun severalFilesArriveAsOneArchive() {
+        val dir = source.parentFile
+        val first = File(dir, "a.txt").apply { writeText("premier") }
+        val second = File(dir, "b.txt").apply { writeText("second") }
+        val receiver = DesktopTransferViewModel()
+        val sender = DesktopTransferViewModel()
+        waitFor("démarrage du serveur du receveur") { receiver.activeServerPort.value > 0 }
+
+        sender.sendFiles("127.0.0.1", receiver.activeServerPort.value, listOf(first.absolutePath, second.absolutePath))
+        waitFor("demande reçue") { receiver.activeTransfer.value.status == "AWAITING_APPROVAL" }
+        waitFor("code affiché chez l'émetteur") { sender.activeTransfer.value.status == "AWAITING_CODE_CONFIRMATION" }
+        receiver.approveIncomingTransfer()
+        sender.confirmOutgoingCode()
+        waitFor("fin du transfert") { receiver.activeTransfer.value.status == "COMPLETED" }
+
+        val archive = File(receiver.activeTransfer.value.localSavedPath!!)
+        assertEquals("2 éléments.zip", archive.name)
+        java.util.zip.ZipFile(archive).use { zip ->
+            assertEquals(setOf("a.txt", "b.txt"), zip.entries().toList().map { it.name }.toSet())
+            assertEquals("premier", zip.getInputStream(zip.getEntry("a.txt")).readBytes().decodeToString())
+        }
+    }
+
+    @Test
     fun impostorThatAcceptsByItselfGetsNothingUntilSenderConfirms() {
         // Un appareil qui se fait passer pour le destinataire et « accepte » tout seul.
         val impostorKeys = CryptoUtils.generateRsaKeyPair()

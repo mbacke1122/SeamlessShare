@@ -1,49 +1,48 @@
 package com.aistudio.seamlessshare.ui
 
-import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.aistudio.seamlessshare.Logger
-import com.aistudio.seamlessshare.isWifiConnected
-import com.aistudio.seamlessshare.rememberPlatformClipboard
-import com.aistudio.seamlessshare.rememberPlatformFileOpener
-import com.aistudio.seamlessshare.ui.qr.QrCodeImage
 import com.aistudio.seamlessshare.data.TransferEntity
 import com.aistudio.seamlessshare.getPlatformName
+import com.aistudio.seamlessshare.isWifiConnected
 import com.aistudio.seamlessshare.network.DiscoveryDevice
+import com.aistudio.seamlessshare.rememberPlatformClipboard
+import com.aistudio.seamlessshare.rememberPlatformFileOpener
 import com.aistudio.seamlessshare.rememberPlatformFilePicker
+import com.aistudio.seamlessshare.ui.theme.SuccessColor
 import com.aistudio.seamlessshare.viewmodel.ActiveTransferState
-import com.aistudio.seamlessshare.viewmodel.MultiTransferState
-import com.aistudio.seamlessshare.viewmodel.IndividualMultiTransfer
-import kotlinx.coroutines.flow.StateFlow
+import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.util.*
 
@@ -55,107 +54,102 @@ fun SeamlessShareApp(viewModel: SharedTransferViewModel, modifier: Modifier = Mo
     val wifiIpAddress = remember { getLocalWifiIpAddress() }
     var showThemeDialog by remember { mutableStateOf(false) }
     val currentTheme by viewModel.currentTheme.collectAsState()
-    
+
     val isConnected = isWifiConnected()
     var showConnectivityDialog by remember { mutableStateOf(false) }
-    
-    val platformName = getPlatformName()
-    
+
     LaunchedEffect(isConnected) {
         if (!isConnected) {
             showConnectivityDialog = true
         }
     }
 
-    LaunchedEffect(Unit) {
-        println("SeamlessShare starting on $platformName")
-    }
-
     if (showConnectivityDialog) {
-        ConnectivityDialog(
-            onDismiss = { showConnectivityDialog = false }
-        )
+        ConnectivityDialog(onDismiss = { showConnectivityDialog = false })
     }
 
     if (showThemeDialog) {
         ThemeSelectionDialog(
             currentTheme = currentTheme,
-            onThemeSelected = { newTheme ->
-                viewModel.setTheme(newTheme)
-            },
+            onThemeSelected = { newTheme -> viewModel.setTheme(newTheme) },
             onDismiss = { showThemeDialog = false }
         )
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        Scaffold(
-            containerColor = Color.Transparent,
-            topBar = {
-                CenterAlignedTopAppBar(
-                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                        titleContentColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Seamless Share ($platformName)", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = { showThemeDialog = true }) {
-                            Text("🎨")
-                        }
-                    }
-                )
-            },
-            bottomBar = {
-                NavigationBar(
+    // Le fond est peint ici, et le Scaffold est transparent : il faut donc lui donner
+    // explicitement la couleur du texte, sinon tout le contenu hérite du noir par défaut.
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+        topBar = {
+            CenterAlignedTopAppBar(
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 8.dp
-                ) {
-                    NavigationBarItem(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        label = { Text("Envoyer") },
-                        icon = { Text("📤") }
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        label = { Text("Recevoir") },
-                        icon = { Text("📥") }
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
-                        label = { Text("Historique") },
-                        icon = { Text("📜") }
-                    )
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                ),
+                title = { Text("Seamless Share", fontSize = 17.sp, fontWeight = FontWeight.Bold) },
+                actions = {
+                    IconButton(onClick = { showThemeDialog = true }) {
+                        Icon(Icons.Outlined.Palette, contentDescription = "Choisir un thème")
+                    }
                 }
+            )
+        },
+        bottomBar = {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                NavigationBarItem(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    label = { Text("Envoyer") },
+                    icon = { Icon(Icons.Outlined.Upload, contentDescription = null) }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    label = { Text("Recevoir") },
+                    icon = { Icon(Icons.Outlined.Download, contentDescription = null) }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    label = { Text("Historique") },
+                    icon = { Icon(Icons.Outlined.History, contentDescription = null) }
+                )
             }
-        ) { paddingValues ->
-            Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-                when (selectedTab) {
-                    0 -> SendScreen(viewModel)
-                    1 -> ReceiveScreen(viewModel, wifiIpAddress)
-                    2 -> HistoryScreen(viewModel)
-                }
+        }
+    ) { paddingValues ->
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+            when (selectedTab) {
+                0 -> SendScreen(viewModel)
+                1 -> ReceiveScreen(viewModel, wifiIpAddress)
+                2 -> HistoryScreen(viewModel)
+            }
 
-                if (activeTransfer.status != "IDLE") {
-                    ActiveTransferDialog(state = activeTransfer, viewModel = viewModel)
-                }
-
-                val multiTransfer by viewModel.multiTransferState.collectAsState()
-                if (multiTransfer.isActive) {
-                    MultiTransferDialog(state = multiTransfer, viewModel = viewModel)
-                }
+            if (activeTransfer.status != "IDLE") {
+                ActiveTransferDialog(state = activeTransfer, viewModel = viewModel)
             }
         }
     }
+}
+
+/** Icône selon le type d'appareil annoncé lors de la découverte. */
+fun deviceIcon(platform: String?): ImageVector = when (platform) {
+    "android" -> Icons.Outlined.Smartphone
+    "desktop" -> Icons.Outlined.Computer
+    else -> Icons.Outlined.Devices
+}
+
+@Composable
+private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier = modifier,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 @Composable
@@ -163,219 +157,153 @@ fun SendScreen(viewModel: SharedTransferViewModel) {
     val devices by viewModel.discoveredDevices.collectAsState()
     val isDiscovering by viewModel.isDiscovering.collectAsState()
     val directIp by viewModel.directTargetIp.collectAsState()
-    val recentPeers by viewModel.recentPeers.collectAsState()
-    val gatewayDevice = remember { viewModel.getWifiGatewayDevice() }
-    
+
     val historyList by viewModel.transferHistory.collectAsState()
     val sendTransfers = historyList.filter { it.direction == "SEND" }.take(3)
 
     var selectedTargetDevice by remember { mutableStateOf<DiscoveryDevice?>(null) }
     var showDirectIpDialog by remember { mutableStateOf(false) }
 
-    var isMultiSelectEnabled by remember { mutableStateOf(false) }
-    val selectedDevices = remember { mutableStateListOf<DiscoveryDevice>() }
-    
     val filePicker = rememberPlatformFilePicker()
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // Affichage des fichiers récents envoyés sur l'écran d'envoi
-            if (sendTransfers.isNotEmpty()) {
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)),
-                        shape = RoundedCornerShape(16.dp)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Outlined.Upload, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Text("Envoi de fichiers sécurisé", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text(
+                        "Choisissez un appareil sur le même Wi-Fi.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Button(
+                        onClick = { viewModel.toggleDiscovery() },
+                        colors = if (isDiscovering) ButtonDefaults.outlinedButtonColors() else ButtonDefaults.buttonColors(),
+                        border = if (isDiscovering) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text("DERNIERS ENVOIS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.height(4.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                sendTransfers.forEach { item ->
-                                    HistoryCard(item, { viewModel.deleteHistoryItem(item.id) })
-                                }
-                            }
+                        if (isDiscovering) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Recherche… (appuyez pour arrêter)")
+                        } else {
+                            Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Rechercher des appareils")
                         }
                     }
                 }
             }
+        }
 
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                SectionLabel("APPAREILS DÉTECTÉS (${devices.size})")
+                TextButton(onClick = { showDirectIpDialog = true }) {
+                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Adresse IP")
+                }
+            }
+        }
+
+        if (devices.isEmpty()) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(96.dp)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("📤", fontSize = 40.sp)
-                        Text("Envoi de fichiers sécurisé", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        Text("Détectez les appareils Wi-Fi pour un transfert direct.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = 13.sp, textAlign = TextAlign.Center)
-                        
-                        Spacer(Modifier.height(16.dp))
-
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(
-                                onClick = { viewModel.toggleDiscovery() },
-                                colors = ButtonDefaults.buttonColors(containerColor = if (isDiscovering) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.weight(1.2f)
-                            ) {
-                                if (isDiscovering) {
-                                    CircularProgressIndicator(color = MaterialTheme.colorScheme.onError, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Arrêter")
-                                } else {
-                                    Text("🔍")
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Scanner")
-                                }
-                            }
+                    Text(
+                        if (isDiscovering) "Recherche en cours…" else "Aucun appareil trouvé. Lancez une recherche.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        } else {
+            items(devices) { device ->
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { selectedTargetDevice = device },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(deviceIcon(device.platform), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(device.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "${platformLabel(device.platform)} · ${device.ip}",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
+                        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
+        }
 
-            if (gatewayDevice != null) {
-                item {
-                    Text("HOTSPOT CONNECTÉ", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    Card(
-                        modifier = Modifier.fillMaxWidth().clickable { /* TODO: Trigger File Picker */ },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("📡")
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text("Hôte Hotspot", fontWeight = FontWeight.Bold)
-                                Text("IP: ${gatewayDevice.ip}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                            }
-                        }
-                    }
-                }
-            }
-
-            item {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("APPAREILS DÉTECTÉS (${devices.size})", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { showDirectIpDialog = true }) {
-                        Text("IP Manuelle", fontSize = 12.sp)
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Envoi multiple", modifier = Modifier.weight(1f), fontSize = 14.sp)
-                    Switch(checked = isMultiSelectEnabled, onCheckedChange = { isMultiSelectEnabled = it; if (!it) selectedDevices.clear() })
-                }
-            }
-
-            if (devices.isEmpty()) {
-                item {
-                    Box(modifier = Modifier.fillMaxWidth().height(100.dp).border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                        Text("Aucun appareil trouvé", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
-                    }
-                }
-            } else {
-                items(devices) { device ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            if (isMultiSelectEnabled) {
-                                if (selectedDevices.any { it.ip == device.ip }) {
-                                    selectedDevices.removeAll { it.ip == device.ip }
-                                } else {
-                                    selectedDevices.add(device)
-                                }
-                            } else {
-                                selectedTargetDevice = device
-                            }
-                        },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                    ) {
-                        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("📱")
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(device.name, fontWeight = FontWeight.Bold)
-                                Text("IP: ${device.ip}", fontSize = 12.sp)
-                            }
-                            if (isMultiSelectEnabled) {
-                                Checkbox(checked = selectedDevices.any { it.ip == device.ip }, onCheckedChange = null)
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (recentPeers.isNotEmpty()) {
-                item { Text("APPAREILS RÉCENTS", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                items(recentPeers) { device ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            selectedTargetDevice = device
-                        },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                    ) {
-                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("🕒")
-                            Spacer(Modifier.width(12.dp))
-                            Text(device.name, fontSize = 14.sp)
-                        }
-                    }
-                }
+        if (sendTransfers.isNotEmpty()) {
+            item { SectionLabel("DERNIERS ENVOIS", Modifier.padding(top = 8.dp)) }
+            items(sendTransfers) { item ->
+                HistoryCard(item, { viewModel.deleteHistoryItem(item.id) })
             }
         }
     }
 
     if (showDirectIpDialog) {
-        var ipInput by remember { mutableStateOf(directIp) }
-        var portInput by remember { mutableStateOf("8282") }
-        Dialog(onDismissRequest = { showDirectIpDialog = false }) {
-            Card(shape = RoundedCornerShape(16.dp)) {
-                Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("Connexion IP Directe", fontWeight = FontWeight.Bold)
-                    OutlinedTextField(value = ipInput, onValueChange = { ipInput = it }, label = { Text("Adresse IP") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = portInput, onValueChange = { portInput = it }, label = { Text("Port (ex: 8282)") }, modifier = Modifier.fillMaxWidth())
-                    
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { showDirectIpDialog = false }) { Text("Annuler") }
-                        Button(onClick = {
-                            showDirectIpDialog = false
-                            val port = portInput.toIntOrNull() ?: 8282
-                            selectedTargetDevice = DiscoveryDevice("Direct", ipInput, port)
-                        }, enabled = ipInput.isNotEmpty()) { Text("Continuer") }
-                    }
-                }
+        DirectIpDialog(
+            initialIp = directIp,
+            onDismiss = { showDirectIpDialog = false },
+            onConfirm = { ip, port ->
+                showDirectIpDialog = false
+                viewModel.updateDirectIp(ip)
+                selectedTargetDevice = DiscoveryDevice(ip, ip, port)
             }
-        }
+        )
     }
-    
-    if (selectedTargetDevice != null) {
+
+    selectedTargetDevice?.let { target ->
         Dialog(onDismissRequest = { selectedTargetDevice = null }) {
             Card(shape = RoundedCornerShape(16.dp)) {
-                Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("Que voulez-vous envoyer ?", fontWeight = FontWeight.Bold)
-                    Text("Destinataire : ${selectedTargetDevice?.name}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha=0.6f))
-                    
+                Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Que voulez-vous envoyer ?", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text("Destinataire : ${target.name}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
                     Button(onClick = {
-                        val ip = selectedTargetDevice!!.ip
-                        val port = selectedTargetDevice!!.port
                         selectedTargetDevice = null
-                        filePicker.pickFile { uri -> viewModel.sendFile(ip, port, uri) }
+                        filePicker.pickFile { uri -> viewModel.sendFile(target.ip, target.port, uri) }
                     }, modifier = Modifier.fillMaxWidth()) {
-                        Text("📄 Envoyer un Fichier")
-                    }
-                    
-                    Button(onClick = {
-                        val ip = selectedTargetDevice!!.ip
-                        val port = selectedTargetDevice!!.port
-                        selectedTargetDevice = null
-                        filePicker.pickFolder { uri -> viewModel.sendFile(ip, port, uri) }
-                    }, modifier = Modifier.fillMaxWidth()) {
-                        Text("📁 Envoyer un Dossier")
+                        Icon(Icons.Outlined.InsertDriveFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Un fichier")
                     }
 
-                    TextButton(onClick = { selectedTargetDevice = null }, modifier = Modifier.align(Alignment.End)) { 
-                        Text("Annuler") 
+                    OutlinedButton(onClick = {
+                        selectedTargetDevice = null
+                        filePicker.pickFolder { uri -> viewModel.sendFile(target.ip, target.port, uri) }
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Un dossier (envoyé en .zip)")
+                    }
+
+                    TextButton(onClick = { selectedTargetDevice = null }, modifier = Modifier.align(Alignment.End)) {
+                        Text("Annuler")
                     }
                 }
             }
@@ -383,8 +311,56 @@ fun SendScreen(viewModel: SharedTransferViewModel) {
     }
 }
 
+/**
+ * Saisie manuelle d'un destinataire. Le port est obligatoire : il est choisi au hasard par
+ * l'autre appareil et affiché dans son onglet « Recevoir » (il n'y a pas de port par défaut).
+ */
 @Composable
-fun ReceiveScreen(viewModel: SharedTransferViewModel, wifiIpAddress: String) {
+fun DirectIpDialog(initialIp: String, onDismiss: () -> Unit, onConfirm: (ip: String, port: Int) -> Unit) {
+    var ipInput by remember { mutableStateOf(initialIp) }
+    var portInput by remember { mutableStateOf("") }
+    val port = portInput.toIntOrNull()?.takeIf { it in 1..65535 }
+    val ipValid = ipInput.trim().matches(Regex("""\d{1,3}(\.\d{1,3}){3}"""))
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(shape = RoundedCornerShape(16.dp)) {
+            Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Envoyer à une adresse IP", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(
+                    "L'adresse et le port sont affichés dans l'onglet « Recevoir » de l'autre appareil.",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = ipInput,
+                    onValueChange = { ipInput = it.trim() },
+                    label = { Text("Adresse IP") },
+                    placeholder = { Text("192.168.1.20") },
+                    singleLine = true,
+                    isError = ipInput.isNotEmpty() && !ipValid,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = portInput,
+                    onValueChange = { portInput = it.filter(Char::isDigit).take(5) },
+                    label = { Text("Port") },
+                    singleLine = true,
+                    isError = portInput.isNotEmpty() && port == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Annuler") }
+                    Spacer(Modifier.width(8.dp))
+                    Button(onClick = { onConfirm(ipInput.trim(), port!!) }, enabled = ipValid && port != null) { Text("Continuer") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ReceiveScreen(viewModel: SharedTransferViewModel, wifiIpAddress: String?) {
     val localDeviceName = viewModel.localDeviceName
     val activePort by viewModel.activeServerPort.collectAsState()
     val isWebPortalActive by viewModel.isWebPortalActive.collectAsState()
@@ -392,124 +368,86 @@ fun ReceiveScreen(viewModel: SharedTransferViewModel, wifiIpAddress: String) {
     val webPortalPin by viewModel.webPortalPin.collectAsState()
     val webPortalClients by viewModel.webPortalClients.collectAsState()
     val clipboard = rememberPlatformClipboard()
-    
+
     val historyList by viewModel.transferHistory.collectAsState()
     val receiveTransfers = historyList.filter { it.direction == "RECEIVE" }.take(5)
 
     val infiniteTransition = rememberInfiniteTransition()
     val waveScale by infiniteTransition.animateFloat(0.4f, 1.0f, infiniteRepeatable(tween(2500), RepeatMode.Restart))
     val waveAlpha by infiniteTransition.animateFloat(0.6f, 0.0f, infiniteRepeatable(tween(2500), RepeatMode.Restart))
+    val accent = MaterialTheme.colorScheme.primary
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(24.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Affichage des fichiers récents reçus
-        if (receiveTransfers.isNotEmpty()) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.3f)),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("📥", fontSize = 14.sp)
-                        Spacer(Modifier.width(8.dp))
-                        Text("DERNIERS REÇUS / SCAN", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.secondary)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        receiveTransfers.forEach { item ->
-                            HistoryCard(item, { viewModel.deleteHistoryItem(item.id) })
-                        }
-                    }
-                }
-            }
-        }
-
-        Box(modifier = Modifier.size(160.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(140.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
-                drawCircle(color = Color(0xFF10B981), radius = (size.minDimension / 2) * waveScale, alpha = waveAlpha, style = Stroke(2.dp.toPx()))
+                drawCircle(color = accent, radius = (size.minDimension / 2) * waveScale, alpha = waveAlpha, style = Stroke(2.dp.toPx()))
             }
-            Box(Modifier.size(64.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
-                Text("🔒", fontSize = 32.sp)
+            Box(Modifier.size(64.dp).background(accent, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(30.dp))
             }
         }
 
         Text("Prêt à recevoir", fontSize = 19.sp, fontWeight = FontWeight.Bold)
 
-        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("IP Locale : $wifiIpAddress", fontWeight = FontWeight.SemiBold)
-                Text("Nom : $localDeviceName", fontSize = 12.sp)
-                Button(onClick = {
-                    clipboard.copyText("IP", wifiIpAddress)
-                }, modifier = Modifier.fillMaxWidth()) { Text("Copier l'IP") }
-            }
-        }
-
-        if (activePort != -1) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Scan pour connexion rapide", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    QrCodeImage("seamless-share://$wifiIpAddress:$activePort", 512, modifier = Modifier.size(140.dp).background(Color.White).padding(8.dp))
+        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Visible sous le nom", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(localDeviceName, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text("Adresse pour un envoi manuel", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val address = if (wifiIpAddress != null && activePort > 0) "$wifiIpAddress  ·  port $activePort" else "Non connecté au Wi-Fi"
+                Text(address, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
+                if (wifiIpAddress != null && activePort > 0) {
+                    OutlinedButton(onClick = { clipboard.copyText("Adresse", "$wifiIpAddress:$activePort") }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Copier l'adresse")
+                    }
                 }
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("💻")
+                    Icon(Icons.Outlined.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(12.dp))
-                    Text("Portail Web PC", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                    Column(Modifier.weight(1f)) {
+                        Text("Portail web", fontWeight = FontWeight.Bold)
+                        Text("Échanger avec un navigateur, sans application", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Switch(checked = isWebPortalActive, onCheckedChange = { viewModel.toggleWebPortal() })
                 }
 
-                    if (isWebPortalActive) {
-                        val portalUrl = "http://$wifiIpAddress:$webPortalPort"
-                        Text("Code PIN : ${webPortalPin ?: "----"}", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
-                        Text(portalUrl, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
-                        
-                        val filePicker = rememberPlatformFilePicker()
-                        Button(onClick = { 
-                            filePicker.pickFile { uri ->
-                                // On ajoute le fichier au serveur web
-                                // viewModel.addFileToWebPortal(uri) // TODO: Implémenter si besoin
-                            }
-                        }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Ajouter un fichier au portail")
-                        }
+                if (isWebPortalActive) {
+                    val portalUrl = "http://${wifiIpAddress ?: "?"}:$webPortalPort"
+                    Text("Ouvrez cette adresse dans le navigateur :", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(portalUrl, fontFamily = FontFamily.Monospace, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Code PIN : ${formatVerificationCode(webPortalPin)}", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
 
-                        val webTransfers = historyList.filter { it.peerName.contains("Portail") }.take(3)
-                        
-                        if (webTransfers.isNotEmpty()) {
-                            Spacer(Modifier.height(8.dp))
-                            Text("Fichiers récents du portail :", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                webTransfers.forEach { item ->
-                                    HistoryCard(item, { viewModel.deleteHistoryItem(item.id) })
-                                }
-                            }
-                        }
-
-                        if (webPortalClients.isNotEmpty()) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                            Text("Navigateurs connectés :", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            webPortalClients.forEach { ip ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("🌐")
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(ip, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Online", color = Color(0xFF10B981), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                }
+                    if (webPortalClients.isNotEmpty()) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text("Navigateurs connectés", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        webPortalClients.forEach { ip ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(8.dp).background(SuccessColor, CircleShape))
+                                Spacer(Modifier.width(8.dp))
+                                Text(ip, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
                             }
                         }
                     }
+                }
+            }
+        }
+
+        if (receiveTransfers.isNotEmpty()) {
+            SectionLabel("DERNIERS FICHIERS REÇUS", Modifier.fillMaxWidth().padding(top = 4.dp))
+            receiveTransfers.forEach { item ->
+                HistoryCard(item, { viewModel.deleteHistoryItem(item.id) })
             }
         }
     }
@@ -520,13 +458,16 @@ fun HistoryScreen(viewModel: SharedTransferViewModel) {
     val historyList by viewModel.transferHistory.collectAsState()
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("HISTORIQUE", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            SectionLabel("HISTORIQUE")
             if (historyList.isNotEmpty()) {
-                IconButton(onClick = { viewModel.clearAllHistory() }) { Text("🗑️") }
+                // Ne supprime aucun fichier : vide seulement la liste affichée.
+                TextButton(onClick = { viewModel.clearAllHistory() }) { Text("Vider la liste") }
             }
         }
         if (historyList.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Historique vide", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)) }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("Aucun transfert pour l'instant", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(historyList) { item -> HistoryCard(item, { viewModel.deleteHistoryItem(item.id) }) }
@@ -536,63 +477,42 @@ fun HistoryScreen(viewModel: SharedTransferViewModel) {
 }
 
 @Composable
-fun HistoryCard(item: TransferEntity, onDelete: () -> Unit) {
+fun HistoryCard(item: TransferEntity, onRemove: () -> Unit) {
     val fileOpener = rememberPlatformFileOpener()
     Card(
-        modifier = Modifier.fillMaxWidth().clickable { 
+        modifier = Modifier.fillMaxWidth().clickable(enabled = item.localPath != null) {
             item.localPath?.let { fileOpener.openFile(it) }
-        }, 
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+        },
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (item.direction == "SEND") "📤" else "📥", fontSize = 18.sp)
-                Text(
-                    text = if (item.peerName.contains("Portail")) "WEB" else if (item.peerName.contains("Stockage")) "DISK" else "P2P",
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-                )
-            }
+        Row(Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (item.direction == "SEND") Icons.Outlined.Upload else Icons.Outlined.Download,
+                contentDescription = if (item.direction == "SEND") "Envoyé" else "Reçu",
+                tint = MaterialTheme.colorScheme.primary
+            )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(item.fileName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    if (item.peerName.isNotEmpty()) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                            shape = RoundedCornerShape(4.dp)
-                        ) {
-                            Text(
-                                item.peerName, 
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-                Text("${formatFileSize(item.fileSize)} • ${item.status}", fontSize = 11.sp)
+                Text(item.fileName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val failed = item.status != "COMPLETED"
+                Text(
+                    buildString {
+                        append(formatFileSize(item.fileSize))
+                        append(" · ")
+                        append(item.peerName)
+                        append(" · ")
+                        append(formatRelativeTime(item.timestamp))
+                        if (failed) append(" · ").append(historyStatusLabel(item.status))
+                    },
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            IconButton(onClick = onDelete) { Text("❌") }
-        }
-    }
-}
-
-@Composable
-fun MultiTransferDialog(state: MultiTransferState, viewModel: SharedTransferViewModel) {
-    Dialog(onDismissRequest = { viewModel.dismissMultiTransfer() }) {
-        Card(shape = RoundedCornerShape(24.dp)) {
-            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Transfert Multiple", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                state.transfers.values.forEach { ind ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(ind.peerName, Modifier.weight(1f), fontSize = 14.sp)
-                        Text("${(ind.progress * 100).toInt()}%", fontWeight = FontWeight.Bold)
-                    }
-                    LinearProgressIndicator(progress = { ind.progress }, modifier = Modifier.fillMaxWidth())
-                }
-                Button(onClick = { viewModel.dismissMultiTransfer() }, modifier = Modifier.align(Alignment.End)) { Text("Fermer") }
+            // Retire seulement la ligne : le fichier reçu reste sur l'appareil.
+            IconButton(onClick = onRemove) {
+                Icon(Icons.Outlined.Close, contentDescription = "Retirer de la liste", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -600,90 +520,126 @@ fun MultiTransferDialog(state: MultiTransferState, viewModel: SharedTransferView
 
 @Composable
 fun ActiveTransferDialog(state: ActiveTransferState, viewModel: SharedTransferViewModel) {
-    Dialog(onDismissRequest = { if (state.status == "COMPLETED" || state.status == "FAILED") viewModel.dismissActiveTransferState() }) {
+    val awaitingDecision = state.status == "AWAITING_APPROVAL" || state.status == "AWAITING_CODE_CONFIRMATION"
+    val finished = state.status == "COMPLETED" || state.status == "FAILED"
+    Dialog(
+        onDismissRequest = {
+            when {
+                finished -> viewModel.dismissActiveTransferState()
+                // Retour arrière / Échap sur une demande = refuser ou annuler, jamais accepter.
+                state.status == "AWAITING_APPROVAL" -> viewModel.rejectIncomingTransfer()
+                state.status == "AWAITING_CODE_CONFIRMATION" -> viewModel.cancelOutgoingTransfer()
+            }
+        },
+        properties = DialogProperties(dismissOnClickOutside = finished)
+    ) {
         Card(shape = RoundedCornerShape(24.dp)) {
-            Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                val statusText = when(state.status) {
-                    "AWAITING_APPROVAL" -> "Approbation requise"
-                    "AWAITING_CODE_CONFIRMATION" -> "Vérifiez le code"
-                    "AWAITING_REMOTE_APPROVAL" -> "En attente de l'autre appareil"
-                    "CONNECTING" -> "Connexion..."
-                    "TRANSFERRING" -> "Transfert en cours"
-                    "COMPLETED" -> "Terminé"
-                    "FAILED" -> "Échec"
-                    else -> state.status
-                }
-                Text(statusText, fontWeight = FontWeight.Bold)
+            Column(
+                Modifier.padding(24.dp).widthIn(max = 420.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(transferStatusLabel(state.status, state.direction), fontWeight = FontWeight.Bold, fontSize = 18.sp)
 
-                if (state.status == "AWAITING_APPROVAL" || state.status == "AWAITING_CODE_CONFIRMATION" || state.status == "AWAITING_REMOTE_APPROVAL") {
-                    Text(state.verificationCode ?: "", fontSize = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = 8.sp, color = MaterialTheme.colorScheme.primary)
-                    val hintColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                    when (state.status) {
-                        "AWAITING_APPROVAL" -> {
-                            Text("Demande de ${state.peerName}. N'acceptez que si ce code est le même sur son appareil.", fontSize = 12.sp, textAlign = TextAlign.Center, color = hintColor)
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                OutlinedButton(onClick = { viewModel.rejectIncomingTransfer() }) { Text("Refuser") }
-                                Button(onClick = { viewModel.approveIncomingTransfer() }) { Text("Accepter") }
+                if (state.fileName.isNotEmpty() && !awaitingDecision) {
+                    Text(state.fileName, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                }
+                if (state.peerName.isNotEmpty()) {
+                    Text(
+                        (if (state.direction == "RECEIVE") "De : " else "Vers : ") + state.peerName,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                when (state.status) {
+                    "AWAITING_APPROVAL", "AWAITING_CODE_CONFIRMATION", "AWAITING_REMOTE_APPROVAL" -> {
+                        Text(
+                            formatVerificationCode(state.verificationCode),
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        val hint = when (state.status) {
+                            "AWAITING_APPROVAL" -> "N'acceptez que si ce code est le même sur l'appareil qui envoie."
+                            "AWAITING_CODE_CONFIRMATION" -> "Ce code doit être identique sur l'autre appareil. S'il est différent, annulez."
+                            else -> "Code confirmé. En attente de l'acceptation sur l'autre appareil…"
+                        }
+                        Text(hint, fontSize = 13.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            when (state.status) {
+                                "AWAITING_APPROVAL" -> {
+                                    OutlinedButton(onClick = { viewModel.rejectIncomingTransfer() }) { Text("Refuser") }
+                                    Button(onClick = { viewModel.approveIncomingTransfer() }) { Text("Accepter") }
+                                }
+                                "AWAITING_CODE_CONFIRMATION" -> {
+                                    OutlinedButton(onClick = { viewModel.cancelOutgoingTransfer() }) { Text("Annuler") }
+                                    Button(onClick = { viewModel.confirmOutgoingCode() }) { Text("Le code correspond") }
+                                }
+                                else -> OutlinedButton(onClick = { viewModel.cancelActiveTransfer() }) { Text("Annuler l'envoi") }
                             }
                         }
-                        "AWAITING_CODE_CONFIRMATION" -> {
-                            // Rien n'est envoyé tant que l'émetteur n'a pas confirmé le code.
-                            Text("Ce code doit être identique sur ${state.peerName.ifEmpty { "l'autre appareil" }}. S'il est différent, annulez.", fontSize = 12.sp, textAlign = TextAlign.Center, color = hintColor)
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                OutlinedButton(onClick = { viewModel.cancelOutgoingTransfer() }) { Text("Annuler") }
-                                Button(onClick = { viewModel.confirmOutgoingCode() }) { Text("Le code correspond") }
+                    }
+
+                    "CONNECTING", "ZIPPING" -> {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = { viewModel.cancelActiveTransfer() }) { Text("Annuler") }
+                    }
+
+                    "TRANSFERRING" -> {
+                        LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
+                        Text(
+                            listOf(
+                                "${(state.progress * 100).toInt()} %",
+                                formatProgressBytes(state.bytesTransferred, state.fileSize),
+                                formatSpeed(state.speedMbps),
+                                formatEta(state.etaSeconds)
+                            ).filter { it.isNotEmpty() }.joinToString(" · "),
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        OutlinedButton(onClick = { viewModel.cancelActiveTransfer() }) { Text("Annuler") }
+                    }
+
+                    else -> {
+                        val errorMessage = state.errorMessage
+                        if (state.status == "FAILED" && !errorMessage.isNullOrBlank()) {
+                            Text(errorMessage, fontSize = 13.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            val savedPath = state.localSavedPath
+                            if (state.status == "COMPLETED" && savedPath != null) {
+                                val fileOpener = rememberPlatformFileOpener()
+                                OutlinedButton(onClick = { fileOpener.openFile(savedPath); viewModel.dismissActiveTransferState() }) { Text("Ouvrir") }
                             }
-                        }
-                        else -> {
-                            Text("Code confirmé. En attente de l'acceptation sur l'autre appareil…", fontSize = 12.sp, textAlign = TextAlign.Center, color = hintColor)
+                            Button(onClick = { viewModel.dismissActiveTransferState() }) { Text("Fermer") }
                         }
                     }
-                } else if (state.status == "TRANSFERRING") {
-                    LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
-                    val etaText = if (state.etaSeconds > 0) " • ~${state.etaSeconds}s" else ""
-                    Text("${(state.progress * 100).toInt()}% • ${String.format("%.1f Mbps", state.speedMbps)}$etaText")
-                } else {
-                    val errorMessage = state.errorMessage
-                    if (state.status == "FAILED" && !errorMessage.isNullOrBlank()) {
-                        Text(errorMessage, fontSize = 13.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.error)
-                    }
-                    Button(onClick = { viewModel.dismissActiveTransferState() }) { Text("Fermer") }
                 }
             }
         }
     }
 }
 
-private fun formatFileSize(size: Long): String {
-    if (size <= 0) return "0 B"
-    val units = arrayOf("B", "KB", "MB", "GB")
-    val digitGroups = (Math.log10(size.toDouble()) / Math.log10(1024.0)).toInt()
-    return String.format("%.1f %s", size / Math.pow(1024.0, digitGroups.toDouble()), units[digitGroups])
-}
-
-private fun getLocalWifiIpAddress(): String {
+/** Adresse IPv4 privée de l'appareil sur le réseau local, ou null s'il n'y en a pas. */
+private fun getLocalWifiIpAddress(): String? {
     try {
-        val networkInterfaces = NetworkInterface.getNetworkInterfaces()
-        for (intf in Collections.list(networkInterfaces)) {
-            for (addr in Collections.list(intf.inetAddresses)) {
-                if (!addr.isLoopbackAddress) {
-                    val sAddr = addr.hostAddress ?: ""
-                    if (sAddr.indexOf(':') < 0) return sAddr
-                }
-            }
-        }
-    } catch (ex: Exception) {}
-    return "192.168.1.1"
+        val candidates = Collections.list(NetworkInterface.getNetworkInterfaces())
+            .filter { it.isUp && !it.isLoopback }
+            .flatMap { Collections.list(it.inetAddresses) }
+            .filterIsInstance<Inet4Address>()
+        // Une adresse privée (Wi-Fi, partage de connexion) plutôt que l'adresse du réseau mobile.
+        return (candidates.firstOrNull { it.isSiteLocalAddress } ?: candidates.firstOrNull())?.hostAddress
+    } catch (_: Exception) {
+        return null
+    }
 }
 
 @Composable
 fun ConnectivityDialog(onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
-        Card(
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-        ) {
+        Card(shape = RoundedCornerShape(24.dp)) {
             Column(
                 modifier = Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -693,28 +649,16 @@ fun ConnectivityDialog(onDismiss: () -> Unit) {
                     modifier = Modifier.size(64.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("📡")
+                    Icon(Icons.Outlined.WifiOff, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
-                
+                Text("Aucune connexion détectée", fontWeight = FontWeight.Bold, fontSize = 20.sp, textAlign = TextAlign.Center)
                 Text(
-                    "Aucune connexion détectée",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    textAlign = TextAlign.Center
-                )
-                
-                Text(
-                    "Pour transférer des fichiers, vous devez être connecté à un réseau Wi-Fi ou activer votre partage de connexion.",
+                    "Pour transférer des fichiers, connectez-vous à un réseau Wi-Fi ou activez le partage de connexion.",
                     fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
-                
-                Spacer(Modifier.height(8.dp))
-                
-                TextButton(onClick = onDismiss) {
-                    Text("Ignorer", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-                }
+                TextButton(onClick = onDismiss) { Text("Ignorer") }
             }
         }
     }
@@ -722,38 +666,34 @@ fun ConnectivityDialog(onDismiss: () -> Unit) {
 
 @Composable
 fun ThemeSelectionDialog(currentTheme: String, onThemeSelected: (String) -> Unit, onDismiss: () -> Unit) {
-    val platformName = getPlatformName()
-    val isAndroid = platformName == "Android"
-    
-    val themes = if (isAndroid) {
-        listOf(
-            ThemeOption("System", "Automatique", Color.Gray, Color.LightGray, Color.Transparent),
-            ThemeOption("Deep Ocean", "Sombre - Bleu profond", Color(0xFF3B82F6), Color(0xFF60A5FA), Color(0xFF0F172A)),
-            ThemeOption("Sunset Glow", "Sombre - Chaud", Color(0xFFF4511E), Color(0xFFFF8A65), Color(0xFF1A1C1E)),
-            ThemeOption("Pure Snow", "Clair - Épuré", Color(0xFF64748B), Color(0xFF94A3B8), Color(0xFFF8FAFC)),
-            ThemeOption("Warm Amber", "Clair - Chaud", Color(0xFFFFB300), Color(0xFFFFD54F), Color(0xFFFFF8E1))
-        )
-    } else {
-        listOf(
-            ThemeOption("System", "Automatique (Windows)", Color.Gray, Color.LightGray, Color.Transparent),
-            ThemeOption("Deep Ocean", "Windows - Deep Ocean", Color(0xFF3B82F6), Color(0xFF60A5FA), Color(0xFF0F172A)),
-            ThemeOption("Pure Snow", "Windows - Pure Snow", Color(0xFF64748B), Color(0xFF94A3B8), Color(0xFFF8FAFC))
-        )
+    val isAndroid = getPlatformName() == "Android"
+    val themes = buildList {
+        add(ThemeOption("System", if (isAndroid) "Automatique" else "Comme Windows (clair ou sombre)", Color.Gray))
+        add(ThemeOption("Deep Ocean", "Sombre, bleu profond", Color(0xFF3B82F6)))
+        if (isAndroid) add(ThemeOption("Sunset Glow", "Sombre, tons chauds", Color(0xFFF4511E)))
+        add(ThemeOption("Pure Snow", "Clair, épuré", Color(0xFF2563EB)))
+        if (isAndroid) add(ThemeOption("Warm Amber", "Clair, tons chauds", Color(0xFFFFB300)))
     }
     Dialog(onDismissRequest = onDismiss) {
         Card(shape = RoundedCornerShape(24.dp)) {
-            Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Choisir un thème ($platformName)", fontWeight = FontWeight.Bold, fontSize = 19.sp)
+            Column(Modifier.padding(24.dp).widthIn(max = 400.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Thème", fontWeight = FontWeight.Bold, fontSize = 19.sp)
                 themes.forEach { theme ->
                     val isSelected = theme.name == currentTheme
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f) else Color.Transparent).clickable { onThemeSelected(theme.name) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
+                            .clickable { onThemeSelected(theme.name) }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Box(Modifier.size(16.dp).background(theme.primary, CircleShape))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(theme.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text(theme.description, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                            Text(theme.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (isSelected) Text("✅")
+                        if (isSelected) Icon(Icons.Outlined.Check, contentDescription = "Sélectionné", tint = MaterialTheme.colorScheme.primary)
                     }
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Fermer") }
@@ -762,4 +702,4 @@ fun ThemeSelectionDialog(currentTheme: String, onThemeSelected: (String) -> Unit
     }
 }
 
-data class ThemeOption(val name: String, val description: String, val primary: Color, val secondary: Color, val bg: Color)
+data class ThemeOption(val name: String, val description: String, val primary: Color)

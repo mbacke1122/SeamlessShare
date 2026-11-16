@@ -26,8 +26,15 @@ compose.desktop {
         mainClass = "com.aistudio.seamlessshare.MainKt"
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Exe)
-            packageName = "SeamlessShare"
+            packageName = "Seamless Share"
             packageVersion = "1.0.0"
+            // Préférences (thème, taille de fenêtre) et découverte réseau.
+            modules("java.prefs", "java.naming")
+            windows {
+                iconFile.set(project.file("icon.ico"))
+                menuGroup = "Seamless Share"
+                shortcut = true
+            }
         }
     }
 }

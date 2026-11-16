@@ -33,6 +33,8 @@ interface SharedTransferViewModel {
     fun confirmOutgoingCode()
     /** Côté émetteur : l'utilisateur annule l'envoi avant qu'il ne parte. */
     fun cancelOutgoingTransfer()
+    /** Interrompt le transfert en cours (envoi ou réception) ; le fichier partiel est supprimé. */
+    fun cancelActiveTransfer()
     fun dismissActiveTransferState()
     fun dismissMultiTransfer()
     fun clearAllHistory()
