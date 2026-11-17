@@ -22,3 +22,12 @@ debug.keystore.base64
 # APK compilés (binaires régénérables)
 /.build-outputs
 *.apk
+
+# Captures de revue de design (images et mesures brutes, régénérables) : seuls les rapports,
+# les constats et les outils de opendesigner/review/ sont suivis.
+/opendesigner/review/**/shots/
+/opendesigner/review/**/probes/
+/opendesigner/review/**/focus/
+/opendesigner/review/verifier/
+/opendesigner/review/verifier-apres/
+/opendesigner/review/signal/
