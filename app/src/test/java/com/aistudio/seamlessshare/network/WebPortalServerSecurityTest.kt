@@ -43,13 +43,12 @@ class WebPortalServerSecurityTest {
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        server = WebPortalServer(context, object : WebPortalServer.PortalCallback {
+        // Nom d'appareil hostile : il est affiché dans les pages et ne doit jamais y être interprété.
+        server = WebPortalServer(com.aistudio.seamlessshare.data.AndroidPortalStorage(context), evilDeviceName, object : WebPortalServer.PortalCallback {
             override fun onUploadStart(fileName: String, fileSize: Long) {}
             override fun onUploadProgress(bytesTransferred: Long, totalBytes: Long) {}
             override fun onUploadComplete(fileName: String, savedPath: String) {}
             override fun onUploadError(error: String) {}
-            override fun getDiscoveredDevices() = listOf(DiscoveryDevice(evilDeviceName, "192.168.1.50", 4242))
-            override fun onDeviceRename(oldName: String, newName: String) {}
             override fun onClientsUpdated(clients: List<String>) {}
         })
         port = server.start(0)
@@ -107,7 +106,6 @@ class WebPortalServerSecurityTest {
     @Test
     fun everythingIsRefusedWithoutSession() {
         assertEquals(401, request("GET", "/api/files").code)
-        assertEquals(401, request("GET", "/api/devices").code)
         assertEquals(401, request("GET", "/download?file=hello.txt").code)
         assertEquals(401, request("POST", "/upload?filename=x.txt", body = "data").code)
         assertFalse(File(sharedDir, "x.txt").exists())
@@ -118,7 +116,7 @@ class WebPortalServerSecurityTest {
         assertEquals(401, request("GET", "/api/files?pin=$pin").code)
         val home = request("GET", "/?pin=$pin")
         assertNull(home.header("Set-Cookie"))
-        assertFalse("la page du portail ne doit pas s'afficher", home.body.contains("Upload Files to Phone"))
+        assertFalse("la page du portail ne doit pas s'afficher", home.body.contains("Fichiers partagés par"))
     }
 
     @Test
@@ -128,7 +126,7 @@ class WebPortalServerSecurityTest {
         val setCookie = response.header("Set-Cookie")!!
         assertTrue(setCookie.contains("${WebPortalServer.SESSION_COOKIE}="))
         assertTrue(setCookie.contains("HttpOnly"))
-        assertTrue(setCookie.contains("SameSite=Strict"))
+        assertTrue(setCookie.contains("SameSite=Lax"))
         assertFalse("le PIN ne doit pas être stocké dans le cookie", setCookie.contains(pin))
 
         val files = request("GET", "/api/files", cookie = setCookie.substringBefore(";"))
@@ -195,18 +193,39 @@ class WebPortalServerSecurityTest {
     }
 
     @Test
-    fun hostileDeviceNameStaysData() {
+    fun hostileDeviceNameIsEscapedInPages() {
+        val login = request("GET", "/").body
+        assertFalse(login.contains("<img src=x"))
+        assertTrue(login.contains("&lt;img src=x"))
+
+        val page = request("GET", "/", cookie = login()).body
+        assertTrue(page.contains("Fichiers partagés par"))
+        assertFalse(page.contains("<img src=x"))
+        assertFalse("la liste d'appareils factice a été retirée", page.contains("renameDevice"))
+        assertEquals(404, request("GET", "/api/devices", cookie = login()).code)
+    }
+
+    @Test
+    fun qrAccessLinkOpensSessionAndForgedLinkDoesNot() {
+        val path = server.getAccessPath()!!
+        val response = request("GET", path)
+        assertEquals(303, response.code)
+        assertEquals("/", response.header("Location"))
+        val cookie = response.header("Set-Cookie")!!.substringBefore(";")
+        assertEquals(200, request("GET", "/api/files", cookie = cookie).code)
+
+        val forged = request("GET", "/?t=" + "0".repeat(48))
+        assertEquals(200, forged.code)
+        assertNull(forged.header("Set-Cookie"))
+        assertTrue(forged.body.contains("plus valide"))
+    }
+
+    @Test
+    fun uploadNeverOverwritesExistingFile() {
         val session = login()
-
-        val devices = request("GET", "/api/devices", cookie = session)
-        assertEquals(200, devices.code)
-        val name = JSONObject(devices.body).getJSONArray("discovered").getJSONObject(0).getString("name")
-        assertEquals(evilDeviceName, name)
-
-        val page = request("GET", "/", cookie = session).body
-        assertTrue(page.contains("Upload Files to Phone"))
-        assertFalse("le nom ne doit plus être injecté dans un onclick", page.contains("onclick=\"renameDevice("))
-        assertFalse(page.contains("{dev.name}"))
+        assertEquals(200, request("POST", "/upload?filename=hello.txt", cookie = session, body = "nouveau").code)
+        assertEquals("hello", File(sharedDir, "hello.txt").readText())
+        assertEquals("nouveau", File(sharedDir, "hello (1).txt").readText())
     }
 
     @Test

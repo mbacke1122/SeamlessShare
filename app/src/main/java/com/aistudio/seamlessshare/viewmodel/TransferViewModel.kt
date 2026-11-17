@@ -14,7 +14,9 @@ import com.aistudio.seamlessshare.TransferClient
 import com.aistudio.seamlessshare.TransferServer
 import com.aistudio.seamlessshare.TransferService
 import com.aistudio.seamlessshare.data.StorageUtils
+import com.aistudio.seamlessshare.data.AndroidPortalStorage
 import com.aistudio.seamlessshare.data.LOCAL_STORAGE_PEER
+import com.aistudio.seamlessshare.network.ConnectionLink
 import com.aistudio.seamlessshare.data.TransferEntity
 import com.aistudio.seamlessshare.data.mergeHistory
 import com.aistudio.seamlessshare.ui.formatSpeed
@@ -59,6 +61,12 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
 
     private val _webPortalClients = MutableStateFlow<List<String>>(emptyList())
     override val webPortalClients: StateFlow<List<String>> = _webPortalClients.asStateFlow()
+
+    private val _webPortalAccessPath = MutableStateFlow<String?>(null)
+    override val webPortalAccessPath: StateFlow<String?> = _webPortalAccessPath.asStateFlow()
+
+    private val _scannedTarget = MutableStateFlow<DiscoveryDevice?>(null)
+    override val scannedTarget: StateFlow<DiscoveryDevice?> = _scannedTarget.asStateFlow()
 
     private val _currentTheme = MutableStateFlow("Deep Ocean")
     override val currentTheme: StateFlow<String> = _currentTheme.asStateFlow()
@@ -216,13 +224,6 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
             )
         }
 
-        override fun getDiscoveredDevices(): List<DiscoveryDevice> {
-            return discoveredDevices.value
-        }
-
-        override fun onDeviceRename(oldName: String, newName: String) {
-        }
-
         override fun onClientsUpdated(clients: List<String>) {
             _webPortalClients.value = clients
         }
@@ -325,15 +326,17 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
             webPortalServer?.stop()
             webPortalServer = null
             _webPortalPin.value = null
+            _webPortalAccessPath.value = null
             _webPortalClients.value = emptyList()
             _isWebPortalActive.value = false
         } else {
-            val server = WebPortalServer(app, portalCallback)
+            val server = WebPortalServer(AndroidPortalStorage(app), localDeviceName, portalCallback)
             val port = server.start(8080)
             if (port > 0) {
                 webPortalServer = server
                 _webPortalPort.value = port
                 _webPortalPin.value = server.getPortalPin()
+                _webPortalAccessPath.value = server.getAccessPath()
                 _isWebPortalActive.value = true
             } else {
                 _isWebPortalActive.value = false
@@ -341,6 +344,14 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
         }
     }
     override fun updateDirectIp(ip: String) { _directTargetIp.value = ip }
+
+    override fun openConnectionLink(text: String): Boolean {
+        val target = ConnectionLink.parse(text) ?: return false
+        _scannedTarget.value = target
+        return true
+    }
+
+    override fun clearScannedTarget() { _scannedTarget.value = null }
     override fun getWifiGatewayDevice(): DiscoveryDevice? = null
 
     override fun approveIncomingTransfer() {

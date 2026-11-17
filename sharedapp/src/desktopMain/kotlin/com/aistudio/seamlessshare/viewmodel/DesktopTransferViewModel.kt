@@ -6,6 +6,7 @@ import com.aistudio.seamlessshare.DesktopTransferServer
 import com.aistudio.seamlessshare.data.LOCAL_STORAGE_PEER
 import com.aistudio.seamlessshare.data.TransferEntity
 import com.aistudio.seamlessshare.data.mergeHistory
+import com.aistudio.seamlessshare.network.ConnectionLink
 import com.aistudio.seamlessshare.network.DiscoveryDevice
 import com.aistudio.seamlessshare.ui.SharedTransferViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +19,9 @@ import java.io.File
 import java.util.prefs.Preferences
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+
+/** Nom affiché pour les fichiers reçus par le portail web. */
+const val PORTAL_PEER = "Portail web"
 
 class DesktopTransferViewModel : SharedTransferViewModel {
 
@@ -48,11 +52,86 @@ class DesktopTransferViewModel : SharedTransferViewModel {
     private val _activeServerPort = MutableStateFlow(-1)
     override val activeServerPort: StateFlow<Int> = _activeServerPort.asStateFlow()
 
-    // Le portail web n'existe que sur Android : sur desktop il reste toujours inactif.
-    override val isWebPortalActive: StateFlow<Boolean> = MutableStateFlow(false)
-    override val webPortalPort: StateFlow<Int> = MutableStateFlow(0)
-    override val webPortalPin: StateFlow<String?> = MutableStateFlow(null)
-    override val webPortalClients: StateFlow<List<String>> = MutableStateFlow(emptyList())
+    // ---- Portail web : page ouverte dans le navigateur d'appareils sans l'application ----
+    private val _isWebPortalActive = MutableStateFlow(false)
+    override val isWebPortalActive: StateFlow<Boolean> = _isWebPortalActive.asStateFlow()
+
+    private val _webPortalPort = MutableStateFlow(0)
+    override val webPortalPort: StateFlow<Int> = _webPortalPort.asStateFlow()
+
+    private val _webPortalPin = MutableStateFlow<String?>(null)
+    override val webPortalPin: StateFlow<String?> = _webPortalPin.asStateFlow()
+
+    private val _webPortalClients = MutableStateFlow<List<String>>(emptyList())
+    override val webPortalClients: StateFlow<List<String>> = _webPortalClients.asStateFlow()
+
+    private val _webPortalAccessPath = MutableStateFlow<String?>(null)
+    override val webPortalAccessPath: StateFlow<String?> = _webPortalAccessPath.asStateFlow()
+
+    private val _webPortalError = MutableStateFlow<String?>(null)
+    /** Raison de l'échec du dernier démarrage du portail, ou null. */
+    val webPortalError: StateFlow<String?> = _webPortalError.asStateFlow()
+
+    private val _sharedFiles = MutableStateFlow<List<File>>(emptyList())
+    /** Fichiers proposés au téléchargement sur le portail (un seul par nom). */
+    val sharedFiles: StateFlow<List<File>> = _sharedFiles.asStateFlow()
+
+    /** Fichier en cours de réception depuis un navigateur. */
+    data class PortalUpload(val fileName: String, val bytes: Long, val total: Long)
+    private val _portalUpload = MutableStateFlow<PortalUpload?>(null)
+    val portalUpload: StateFlow<PortalUpload?> = _portalUpload.asStateFlow()
+
+    private var webPortalServer: com.aistudio.seamlessshare.network.WebPortalServer? = null
+
+    private val portalStorage = object : com.aistudio.seamlessshare.network.PortalStorage {
+        // Seuls les fichiers que l'utilisateur a choisi de partager sont visibles.
+        override fun listFiles(): List<File> = _sharedFiles.value.filter { it.isFile }
+        override fun findFile(name: String): File? = _sharedFiles.value.firstOrNull { it.name == name && it.isFile }
+        override fun outputDirFor(fileName: String): File = receiveDirectory.apply { mkdirs() }
+    }
+
+    private val portalCallback = object : com.aistudio.seamlessshare.network.WebPortalServer.PortalCallback {
+        override fun onUploadStart(fileName: String, fileSize: Long) {
+            _portalUpload.value = PortalUpload(fileName, 0, fileSize)
+        }
+
+        override fun onUploadProgress(bytesTransferred: Long, totalBytes: Long) {
+            _portalUpload.value = _portalUpload.value?.copy(bytes = bytesTransferred, total = totalBytes)
+        }
+
+        override fun onUploadComplete(fileName: String, savedPath: String) {
+            _portalUpload.value = null
+            val entity = TransferEntity(
+                id = System.currentTimeMillis().toInt(),
+                fileName = fileName,
+                fileSize = File(savedPath).length(),
+                direction = "RECEIVE",
+                peerName = PORTAL_PEER,
+                peerIp = "Navigateur",
+                timestamp = System.currentTimeMillis(),
+                status = "COMPLETED",
+                localPath = savedPath
+            )
+            _transferHistory.value = listOf(entity) + _transferHistory.value
+            _lastPortalReception.value = entity
+        }
+
+        override fun onUploadError(error: String) {
+            _portalUpload.value = null
+        }
+
+        override fun onClientsUpdated(clients: List<String>) {
+            _webPortalClients.value = clients
+        }
+    }
+
+    private val _lastPortalReception = MutableStateFlow<TransferEntity?>(null)
+    /** Dernier fichier reçu par le portail (pour la notification). */
+    val lastPortalReception: StateFlow<TransferEntity?> = _lastPortalReception.asStateFlow()
+
+    // Le desktop n'a pas de caméra : il affiche les QR codes, il ne les lit pas.
+    private val _scannedTarget = MutableStateFlow<DiscoveryDevice?>(null)
+    override val scannedTarget: StateFlow<DiscoveryDevice?> = _scannedTarget.asStateFlow()
 
     // Thème mémorisé entre deux lancements ; « System » suit le mode clair/sombre de Windows.
     private val _currentTheme = MutableStateFlow(prefs.get("theme", "System"))
@@ -313,8 +392,60 @@ class DesktopTransferViewModel : SharedTransferViewModel {
     fun refreshDiscovery() = discoveryManager.restartDiscovery()
 
     override fun toggleWebPortal() {
-        // Pas de portail web sur desktop (voir isWebPortalActive).
+        if (_isWebPortalActive.value) stopWebPortal() else startWebPortal()
     }
+
+    private fun startWebPortal() {
+        val server = com.aistudio.seamlessshare.network.WebPortalServer(portalStorage, localDeviceName, portalCallback)
+        val port = server.start(8080)
+        if (port > 0) {
+            webPortalServer = server
+            _webPortalError.value = null
+            _webPortalPort.value = port
+            _webPortalPin.value = server.getPortalPin()
+            _webPortalAccessPath.value = server.getAccessPath()
+            _webPortalClients.value = emptyList()
+            _isWebPortalActive.value = true
+        } else {
+            _webPortalError.value = "Impossible d'ouvrir le portail : aucun port disponible."
+        }
+    }
+
+    private fun stopWebPortal() {
+        webPortalServer?.stop()
+        webPortalServer = null
+        _isWebPortalActive.value = false
+        _webPortalPin.value = null
+        _webPortalAccessPath.value = null
+        _webPortalClients.value = emptyList()
+        _portalUpload.value = null
+    }
+
+    /**
+     * Ajoute des fichiers au portail. Les dossiers sont ignorés (renvoie leur nombre) ; un
+     * fichier portant le même nom qu'un fichier déjà partagé le remplace, pour que le lien de
+     * téléchargement reste sans ambiguïté.
+     */
+    fun addSharedFiles(paths: List<String>): Int {
+        val files = paths.map(::File)
+        val (regular, ignored) = files.partition { it.isFile }
+        val byName = LinkedHashMap<String, File>()
+        (_sharedFiles.value + regular).forEach { byName[it.name] = it.absoluteFile }
+        _sharedFiles.value = byName.values.toList()
+        return ignored.size
+    }
+
+    fun removeSharedFile(file: File) {
+        _sharedFiles.value = _sharedFiles.value.filter { it != file }
+    }
+
+    override fun openConnectionLink(text: String): Boolean {
+        val target = ConnectionLink.parse(text) ?: return false
+        _scannedTarget.value = target
+        return true
+    }
+
+    override fun clearScannedTarget() { _scannedTarget.value = null }
 
     override fun updateDirectIp(ip: String) { _directTargetIp.value = ip }
     override fun getWifiGatewayDevice(): DiscoveryDevice? = null
@@ -368,6 +499,7 @@ class DesktopTransferViewModel : SharedTransferViewModel {
 
     /** Arrête proprement le serveur et l'annonce sur le réseau (à la fermeture de l'application). */
     fun close() {
+        stopWebPortal()
         try { client?.cancel() } catch (_: Exception) {}
         server.stop()
         discoveryManager.close()

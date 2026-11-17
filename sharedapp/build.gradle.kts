@@ -29,6 +29,8 @@ kotlin {
             dependencies {
                 implementation(libs.androidx.core.ktx)
                 implementation("androidx.activity:activity-compose:1.9.0")
+                // Lecteur de QR code de Google (fenêtre de scan fournie par les services Play).
+                implementation(libs.play.services.code.scanner)
             }
         }
         val desktopMain by getting {

@@ -36,3 +36,12 @@ interface PlatformFilePicker {
 expect fun rememberPlatformFilePicker(): PlatformFilePicker
 
 expect fun getPlatformName(): String
+
+/** Lecteur de QR code de l'appareil (caméra). */
+interface QrScanner {
+    fun scan(onResult: (String) -> Unit, onError: (String) -> Unit)
+}
+
+/** Lecteur de QR code, ou null si la plateforme n'en a pas (desktop). */
+@Composable
+expect fun rememberQrScanner(): QrScanner?

@@ -1,26 +1,48 @@
 package com.aistudio.seamlessshare.network
 
-import android.content.Context
-import android.net.Uri
-import android.util.Log
-import com.aistudio.seamlessshare.network.DiscoveryDevice
+import com.aistudio.seamlessshare.Logger
+import com.aistudio.seamlessshare.TransferProtocol
 import java.io.*
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
+/**
+ * Où le portail lit les fichiers proposés au téléchargement et range ceux qu'on lui envoie.
+ * Android propose son dossier de réception ; le desktop, les fichiers que l'utilisateur a
+ * choisi de partager.
+ */
+interface PortalStorage {
+    /** Fichiers proposés au téléchargement dans le navigateur. */
+    fun listFiles(): List<File>
+    /** Fichier proposé portant ce nom, ou null (le nom vient du navigateur : ne jamais le traiter comme un chemin). */
+    fun findFile(name: String): File?
+    /** Dossier où enregistrer un fichier envoyé depuis le navigateur. */
+    fun outputDirFor(fileName: String): File
+    /** Appelé une fois un fichier reçu et entièrement écrit. */
+    fun onFileReceived(file: File) {}
+}
+
+/**
+ * Portail web : une page accessible depuis n'importe quel navigateur du réseau local pour
+ * envoyer et récupérer des fichiers, sans installer l'application. Commun à Android et au desktop.
+ */
 class WebPortalServer(
-    private val context: Context,
+    private val storage: PortalStorage,
+    private val deviceName: String,
     private val callback: PortalCallback
 ) {
     private val tag = "WebPortalServer"
     private var serverSocket: ServerSocket? = null
-    private var isRunning = false
-    private val executor = Executors.newFixedThreadPool(4)
+    @Volatile private var isRunning = false
+    private var executor: ExecutorService? = null
     private var portalPin: String? = null
+    // Jeton du lien d'accès (QR code) : scanner le code ouvre le portail sans saisir le PIN.
+    private var accessToken: String? = null
 
     private val connectedClients = mutableSetOf<String>()
 
@@ -51,13 +73,15 @@ class WebPortalServer(
         fun onUploadProgress(bytesTransferred: Long, totalBytes: Long)
         fun onUploadComplete(fileName: String, savedPath: String)
         fun onUploadError(error: String)
-        fun getDiscoveredDevices(): List<DiscoveryDevice>
-        fun onDeviceRename(oldName: String, newName: String)
         fun onClientsUpdated(clients: List<String>)
     }
 
     fun start(port: Int = 8080): Int {
         portalPin = secureRandom.nextInt(1_000_000).toString().padStart(6, '0')
+        accessToken = newToken()
+        synchronized(connectedClients) { connectedClients.clear() }
+        // Fils « démons » : un portail resté ouvert ne doit pas empêcher l'application de quitter.
+        executor = Executors.newFixedThreadPool(4) { task -> Thread(task, "portail-web").apply { isDaemon = true } }
         synchronized(sessions) { sessions.clear() }
         synchronized(failedLogins) {
             failedLogins.clear()
@@ -73,7 +97,7 @@ class WebPortalServer(
                     boundSuccess = true
                     return@repeat
                 } catch (_: Exception) {
-                    Log.d(tag, "Port $currentPort already in use, trying next...")
+                    Logger.d(tag, "Port $currentPort already in use, trying next...")
                     currentPort++
                 }
             }
@@ -87,21 +111,21 @@ class WebPortalServer(
                 while (isRunning) {
                     try {
                         val socket = serverSocket?.accept() ?: break
-                        executor.execute {
+                        executor?.execute {
                             handleConnection(socket)
                         }
                     } catch (e: Exception) {
                         if (isRunning) {
-                            Log.e(tag, "Error accepting socket: ${e.message}")
+                            Logger.e(tag, "Error accepting socket: ${e.message}")
                         }
                     }
                 }
-            }.start()
+            }.apply { isDaemon = true; name = "portail-web-accept" }.start()
 
-            Log.d(tag, "Web Portal Server started on port $boundPort")
+            Logger.d(tag, "Web Portal Server started on port $boundPort")
             return boundPort
         } catch (e: Throwable) {
-            Log.e(tag, "Failed to start Web Portal server: ${e.message}", e)
+            Logger.e(tag, "Failed to start Web Portal server: ${e.message}", e)
             callback.onUploadError("Failed to start server: ${e.message}")
         }
         return -1
@@ -110,17 +134,41 @@ class WebPortalServer(
     fun stop() {
         isRunning = false
         portalPin = null
+        accessToken = null
+        executor?.shutdownNow()
+        executor = null
         synchronized(sessions) { sessions.clear() }
         try {
             serverSocket?.close()
-            Log.d(tag, "Web Portal Server stopped.")
+            Logger.d(tag, "Web Portal Server stopped.")
         } catch (e: Exception) {
-            Log.e(tag, "Error stopping server: ${e.message}")
+            Logger.e(tag, "Error stopping server: ${e.message}")
         }
         serverSocket = null
     }
 
     fun getPortalPin(): String? = portalPin
+
+    /** Chemin du lien d'accès direct (à ajouter après http://adresse:port), pour le QR code. */
+    fun getAccessPath(): String? = accessToken?.let { "/?t=$it" }
+
+    private fun newToken(): String {
+        val bytes = ByteArray(24)
+        secureRandom.nextBytes(bytes)
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun openSession(): String {
+        val token = newToken()
+        synchronized(sessions) { sessions.add(token) }
+        return token
+    }
+
+    // SameSite=Lax (et non Strict) : sinon le cookie ne suit pas la redirection qui suit
+    // l'ouverture du lien depuis l'appareil photo. Les actions restent en POST, que Lax bloque
+    // depuis un autre site.
+    private fun sessionCookieHeader(token: String) =
+        "Set-Cookie: $SESSION_COOKIE=$token; Path=/; HttpOnly; SameSite=Lax\r\n"
 
     private fun handleConnection(socket: Socket) {
         try {
@@ -194,7 +242,21 @@ class WebPortalServer(
                 ?.find { it.startsWith("$SESSION_COOKIE=") }
                 ?.substringAfter("=")
             val isAuthorized = sessionToken != null && synchronized(sessions) { sessionToken in sessions }
-            val phoneModel = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim()
+            val phoneModel = deviceName
+
+            // Lien du QR code : le jeton ouvre une session puis disparaît de l'adresse affichée.
+            val linkToken = queryParams["t"]
+            if (method == "GET" && path == "/" && linkToken != null) {
+                val expected = accessToken
+                if (expected != null && MessageDigest.isEqual(linkToken.toByteArray(), expected.toByteArray())) {
+                    val session = openSession()
+                    sendTextResponse(out, "303 See Other", "text/plain", "", "Location: /\r\n" + sessionCookieHeader(session))
+                } else {
+                    sendTextResponse(out, "200 OK", "text/html; charset=utf-8", getLoginPage(phoneModel, "Ce lien n'est plus valide. Saisissez le code affiché sur l'appareil."))
+                }
+                socket.close()
+                return
+            }
 
             if (!isAuthorized) {
                 when {
@@ -224,7 +286,7 @@ class WebPortalServer(
                         }
 
                         "/api/files" -> {
-                            val files = com.aistudio.seamlessshare.data.StorageUtils.getAllPublicFiles()
+                            val files = storage.listFiles()
 
                             val jsonBuilder = StringBuilder("[")
                             files.forEachIndexed { index, file ->
@@ -240,38 +302,12 @@ class WebPortalServer(
                             sendTextResponse(out, "200 OK", "application/json; charset=utf-8", jsonBuilder.toString())
                         }
 
-                        "/api/devices" -> {
-                            val devices = callback.getDiscoveredDevices()
-                            val connected = synchronized(connectedClients) { connectedClients.toList() }
-                            val clientIp = socket.inetAddress.hostAddress ?: ""
-
-                            val jsonBuilder = StringBuilder("{")
-                            jsonBuilder.append("\"your_ip\":\"${escapeJson(clientIp)}\",")
-                            jsonBuilder.append("\"discovered\":[")
-                            devices.forEachIndexed { index, device ->
-                                jsonBuilder.append("{")
-                                jsonBuilder.append("\"name\":\"${escapeJson(device.name)}\",")
-                                jsonBuilder.append("\"ip\":\"${escapeJson(device.ip)}\"")
-                                jsonBuilder.append("}")
-                                if (index < devices.size - 1) jsonBuilder.append(",")
-                            }
-                            jsonBuilder.append("],")
-                            jsonBuilder.append("\"connected_browsers\":[")
-                            connected.forEachIndexed { index, ip ->
-                                jsonBuilder.append("\"${escapeJson(ip)}\"")
-                                if (index < connected.size - 1) jsonBuilder.append(",")
-                            }
-                            jsonBuilder.append("]")
-                            jsonBuilder.append("}")
-                            sendTextResponse(out, "200 OK", "application/json; charset=utf-8", jsonBuilder.toString())
-                        }
-
                         "/download" -> {
                             val requestedFile = queryParams["file"] ?: ""
                             if (requestedFile.isEmpty()) {
                                 sendTextResponse(out, "400 Bad Request", "text/plain", "Missing file parameter")
                             } else {
-                                val file = com.aistudio.seamlessshare.data.StorageUtils.findPublicFile(requestedFile)
+                                val file = storage.findFile(requestedFile)
                                 if (file != null && file.exists()) {
                                     val mode = queryParams["mode"]
                                     sendFileResponse(out, file, mode)
@@ -290,17 +326,6 @@ class WebPortalServer(
                         // Déjà connecté (formulaire renvoyé) : retour à l'accueil.
                         "/login" -> sendTextResponse(out, "303 See Other", "text/plain", "", "Location: /\r\n")
 
-                        "/api/rename_device" -> {
-                            val oldName = queryParams["old"] ?: ""
-                            val newName = queryParams["new"] ?: ""
-                            if (oldName.isNotEmpty() && newName.isNotEmpty()) {
-                                callback.onDeviceRename(oldName, newName)
-                                sendTextResponse(out, "200 OK", "text/plain", "OK")
-                            } else {
-                                sendTextResponse(out, "400 Bad Request", "text/plain", "Missing params")
-                            }
-                        }
-
                         "/upload" -> {
                             val rawFilename = queryParams["filename"] ?: "web_upload_${System.currentTimeMillis()}"
                             val cleanFilename = File(rawFilename).name
@@ -311,8 +336,9 @@ class WebPortalServer(
 
                             callback.onUploadStart(cleanFilename, contentLength)
 
-                            val outputDir = com.aistudio.seamlessshare.data.StorageUtils.getPublicOutputDir(cleanFilename)
-                            val targetFile = File(outputDir, cleanFilename)
+                            val outputDir = storage.outputDirFor(cleanFilename)
+                            // Jamais d'écrasement : « photo.jpg » devient « photo (1).jpg » si besoin.
+                            val targetFile = TransferProtocol.uniqueTargetFile(outputDir, cleanFilename)
 
                             var fileOut: FileOutputStream? = null
                             try {
@@ -331,12 +357,16 @@ class WebPortalServer(
                                 fileOut.close()
                                 fileOut = null
 
-                                com.aistudio.seamlessshare.data.StorageUtils.scanSavedFile(context, targetFile)
-                                callback.onUploadComplete(cleanFilename, targetFile.absolutePath)
+                                if (totalBytesReceived < contentLength) {
+                                    targetFile.delete()
+                                    throw IOException("Envoi interrompu")
+                                }
+                                storage.onFileReceived(targetFile)
+                                callback.onUploadComplete(targetFile.name, targetFile.absolutePath)
                                 sendTextResponse(out, "200 OK", "text/plain", "Upload Successful")
                             } catch (e: Exception) {
                                 fileOut?.close()
-                                Log.e(tag, "Error writing uploaded file: ${e.message}")
+                                Logger.e(tag, "Error writing uploaded file: ${e.message}")
                                 callback.onUploadError(e.message ?: "Upload write failure")
                                 sendTextResponse(out, "500 Internal Server Error", "text/plain", "Upload Failed: ${e.message}")
                             }
@@ -351,7 +381,7 @@ class WebPortalServer(
                 }
             }
         } catch (e: Exception) {
-            Log.e(tag, "Connection handler error: ${e.message}")
+            Logger.e(tag, "Connection handler error: ${e.message}")
         } finally {
             try {
                 socket.close()
@@ -405,7 +435,7 @@ class WebPortalServer(
         if (isLoginLocked(clientIp, now)) {
             sendTextResponse(
                 out, "429 Too Many Requests", "text/html; charset=utf-8",
-                getLoginPage(phoneModel, "Too many attempts. Try again in a few minutes.")
+                getLoginPage(phoneModel, "Trop d'essais. Réessayez dans quelques minutes.")
             )
             return
         }
@@ -437,21 +467,14 @@ class WebPortalServer(
 
         if (!pinMatches) {
             recordLoginFailure(clientIp, now)
-            sendTextResponse(out, "401 Unauthorized", "text/html; charset=utf-8", getLoginPage(phoneModel, "Incorrect PIN."))
+            sendTextResponse(out, "401 Unauthorized", "text/html; charset=utf-8", getLoginPage(phoneModel, "Code incorrect."))
             return
         }
 
         synchronized(failedLogins) { failedLogins.remove(clientIp) }
-        val tokenBytes = ByteArray(32)
-        secureRandom.nextBytes(tokenBytes)
-        val token = tokenBytes.joinToString("") { "%02x".format(it) }
-        synchronized(sessions) { sessions.add(token) }
+        val token = openSession()
 
-        // SameSite=Strict : un autre site ne peut pas faire agir le navigateur à la place de l'utilisateur.
-        sendTextResponse(
-            out, "303 See Other", "text/plain", "",
-            "Location: /\r\nSet-Cookie: $SESSION_COOKIE=$token; Path=/; HttpOnly; SameSite=Strict\r\n"
-        )
+        sendTextResponse(out, "303 See Other", "text/plain", "", "Location: /\r\n" + sessionCookieHeader(token))
     }
 
     private fun sendTextResponse(out: OutputStream, status: String, contentType: String, content: String, extraHeaders: String = "") {
@@ -469,7 +492,7 @@ class WebPortalServer(
             out.write(bytes)
             out.flush()
         } catch (e: Exception) {
-            Log.e(tag, "Error writing text response: ${e.message}")
+            Logger.e(tag, "Error writing text response: ${e.message}")
         }
     }
 
@@ -518,7 +541,7 @@ class WebPortalServer(
             }
             out.flush()
         } catch (e: Exception) {
-            Log.e(tag, "Error sending file: ${e.message}")
+            Logger.e(tag, "Error sending file: ${e.message}")
         } finally {
             fis?.close()
         }
@@ -548,11 +571,11 @@ class WebPortalServer(
         val errorHtml = if (errorMessage != null) "<p class=\"error\">${escapeHtml(errorMessage)}</p>" else ""
         return """
             <!DOCTYPE html>
-            <html>
+            <html lang="fr">
             <head>
                 <meta charset="UTF-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                <title>SeamlessShare - Login Required</title>
+                <title>Seamless Share – Connexion</title>
                 <style>
                     body { background-color: #0F172A; color: white; font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
                     .login-card { background: #1E293B; padding: 40px; border-radius: 16px; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.3); width: 100%; max-width: 400px; }
@@ -567,11 +590,11 @@ class WebPortalServer(
             <body>
                 <div class="login-card">
                     <h1>Seamless Share</h1>
-                    <p>Security code required for <b>${escapeHtml(phoneName)}</b></p>
+                    <p>Saisissez le code affiché sur <b>${escapeHtml(phoneName)}</b></p>
                     $errorHtml
                     <form action="/login" method="POST">
-                        <input type="text" name="pin" placeholder="ENTER PIN" maxlength="6" inputmode="numeric" autocomplete="off" required autofocus>
-                        <button type="submit">Access Portal</button>
+                        <input type="text" name="pin" placeholder="CODE" maxlength="6" inputmode="numeric" autocomplete="off" required autofocus>
+                        <button type="submit">Ouvrir le portail</button>
                     </form>
                 </div>
             </body>
@@ -582,11 +605,11 @@ class WebPortalServer(
     private fun getHtmlTemplate(phoneName: String): String {
         return """
         <!DOCTYPE html>
-        <html lang="en">
+        <html lang="fr">
         <head>
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>SeamlessShare Desktop Portal</title>
+            <title>Seamless Share – Portail web</title>
             <style>
                 :root {
                     --bg-primary: #0F172A;
@@ -798,25 +821,25 @@ class WebPortalServer(
         </head>
         <body>
             <header>
-                <h1>SeamlessShare Web Portal</h1>
-                <p class="tagline">Direct local network file exchange without using mobile data or the Internet</p>
-                <div class="device-badge">Connected with ${escapeHtml(phoneName)}</div>
+                <h1>Seamless Share</h1>
+                <p class="tagline">Échange de fichiers sur le réseau local, sans Internet ni application à installer</p>
+                <div class="device-badge">Connecté à ${escapeHtml(phoneName)}</div>
             </header>
 
             <main class="container">
                 <!-- Transmitter uploading files from PC browser to Phone -->
                 <section class="card">
-                    <h2>📤 Upload Files to Phone</h2>
+                    <h2>Envoyer vers ${escapeHtml(phoneName)}</h2>
                     <div class="dropzone" id="dropzone" onclick="document.getElementById('file-input').click()">
                         <div class="dropzone-icon">☁️</div>
-                        <p class="dropzone-label">Drag & Drop Files here or Click to Browse</p>
-                        <p class="dropzone-sub">Files are uploaded directly to the device directory</p>
+                        <p class="dropzone-label">Glissez des fichiers ici ou cliquez pour parcourir</p>
+                        <p class="dropzone-sub">Ils arrivent directement sur ${escapeHtml(phoneName)}</p>
                     </div>
                     <input type="file" id="file-input" multiple onchange="handleFileSelect(event)">
                     
                     <div class="progress-container" id="progress-container">
                         <div class="progress-header">
-                            <span id="progress-status">Uploading...</span>
+                            <span id="progress-status">Envoi…</span>
                             <span id="progress-percent">0%</span>
                         </div>
                         <div class="progress-bar-wrapper">
@@ -827,24 +850,14 @@ class WebPortalServer(
 
                 <!-- Receiver downloading files from Phone to PC -->
                 <section class="card">
-                    <h2>📥 Shared Files on Phone</h2>
+                    <h2>Fichiers partagés par ${escapeHtml(phoneName)}</h2>
                     <div class="file-list" id="file-list">
                         <div class="empty-files">Fetching active directory...</div>
                     </div>
                 </section>
 
-                <!-- Connected Devices -->
-                <section class="card">
-                    <h2>📱 Nearby Devices</h2>
-                    <div id="device-list">
-                        <div class="empty-files">Scanning for nearby devices...</div>
-                    </div>
-                </section>
             </main>
 
-            <footer>
-                Powered by E2EE local-socket storage technology.
-            </footer>
 
             <script>
                 const dropzone = document.getElementById('dropzone');
@@ -853,7 +866,6 @@ class WebPortalServer(
                 const progressPercent = document.getElementById('progress-percent');
                 const progressBar = document.getElementById('progress-bar');
                 const fileListContainer = document.getElementById('file-list');
-                const deviceListContainer = document.getElementById('device-list');
 
                 // Prevent default drag/drop behaviors
                 ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
@@ -898,14 +910,14 @@ class WebPortalServer(
                         try {
                             progressBar.style.width = '0%';
                             progressPercent.innerText = '0%';
-                            progressStatus.innerText = 'Uploading: ' + file.name + ' (' + formatBytes(file.size) + ')';
+                            progressStatus.innerText = 'Envoi : ' + file.name + ' (' + formatBytes(file.size) + ')';
                             
                             await uploadSingleFile(file);
                         } catch (err) {
-                            alert('Upload of ' + file.name + ' failed: ' + err);
+                            alert('Échec de l\'envoi de ' + file.name + ' : ' + err);
                         }
                     }
-                    progressStatus.innerText = 'All uploads completed!';
+                    progressStatus.innerText = 'Tous les fichiers sont envoyés.';
                     progressBar.style.width = '100%';
                     progressPercent.innerText = '100%';
                     setTimeout(() => {
@@ -935,7 +947,7 @@ class WebPortalServer(
                             }
                         };
                         xhr.onerror = function() {
-                            reject('Network error');
+                            reject('erreur réseau');
                         };
                         xhr.send(file);
                     });
@@ -944,7 +956,7 @@ class WebPortalServer(
                 function formatBytes(bytes) {
                     if (bytes === 0) return '0 B';
                     const k = 1024;
-                    const sizes = ['B', 'KB', 'MB', 'GB'];
+                    const sizes = ['o', 'Ko', 'Mo', 'Go'];
                     const i = Math.floor(Math.log(bytes) / Math.log(k));
                     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
                 }
@@ -957,16 +969,16 @@ class WebPortalServer(
                             const files = await response.json();
                             displayFiles(files);
                         } else {
-                            fileListContainer.innerHTML = '<div class="empty-files">Failed to fetch file directory.</div>';
+                            fileListContainer.innerHTML = '<div class="empty-files">Impossible de lire la liste des fichiers.</div>';
                         }
                     } catch (err) {
-                        fileListContainer.innerHTML = '<div class="empty-files">Error connecting to device.</div>';
+                        fileListContainer.innerHTML = '<div class="empty-files">Connexion à l\'appareil perdue.</div>';
                     }
                 }
 
                 function displayFiles(files) {
                     if (files.length === 0) {
-                        fileListContainer.innerHTML = '<div class="empty-files">No files shared yet. Upload some files or transfer them to local device to list them here.</div>';
+                        fileListContainer.innerHTML = '<div class="empty-files">Aucun fichier partagé pour l\'instant.</div>';
                         return;
                     }
 
@@ -1001,7 +1013,7 @@ class WebPortalServer(
                             const viewBtn = document.createElement('a');
                             viewBtn.className = 'btn-download';
                             viewBtn.style.backgroundColor = '#3B82F6';
-                            viewBtn.innerText = 'View';
+                            viewBtn.innerText = 'Aperçu';
                             viewBtn.href = '/download?file=' + encodeURIComponent(file.name) + '&mode=view';
                             viewBtn.target = '_blank';
                             actions.appendChild(viewBtn);
@@ -1009,7 +1021,7 @@ class WebPortalServer(
 
                         const downloadBtn = document.createElement('a');
                         downloadBtn.className = 'btn-download';
-                        downloadBtn.innerText = 'Download';
+                        downloadBtn.innerText = 'Télécharger';
                         downloadBtn.href = '/download?file=' + encodeURIComponent(file.name);
                         actions.appendChild(downloadBtn);
 
@@ -1019,93 +1031,9 @@ class WebPortalServer(
                     });
                 }
 
-                async function fetchDevices() {
-                    try {
-                        const response = await fetch('/api/devices');
-                        if (response.ok) {
-                            const data = await response.json();
-                            displayDevices(data);
-                        }
-                    } catch (err) {}
-                }
-
-                function displayDevices(data) {
-                    deviceListContainer.innerHTML = '';
-                    
-                    if (data.discovered.length === 0 && data.connected_browsers.length === 0) {
-                        deviceListContainer.innerHTML = '<div class="empty-files">No devices found.</div>';
-                        return;
-                    }
-
-                    data.discovered.forEach(dev => {
-                        const row = document.createElement('div');
-                        row.className = 'file-row';
-                        // Device names come from the network (mDNS): never inject them as HTML.
-                        const details = document.createElement('div');
-                        details.className = 'file-details';
-                        const name = document.createElement('div');
-                        name.className = 'file-name';
-                        name.textContent = dev.name;
-                        const info = document.createElement('div');
-                        info.className = 'file-size';
-                        info.textContent = 'IP: ' + dev.ip + ' (Peer)';
-                        details.appendChild(name);
-                        details.appendChild(info);
-
-                        const renameBtn = document.createElement('button');
-                        renameBtn.className = 'btn-download';
-                        renameBtn.textContent = 'Rename';
-                        renameBtn.addEventListener('click', () => renameDevice(dev.name));
-
-                        row.appendChild(details);
-                        row.appendChild(renameBtn);
-                        deviceListContainer.appendChild(row);
-                    });
-
-                    data.connected_browsers.forEach(ip => {
-                        const isYou = ip === data.your_ip;
-                        const row = document.createElement('div');
-                        row.className = 'file-row';
-                        if (isYou) row.style.border = '1px solid var(--brand-color)';
-                        
-                        const details = document.createElement('div');
-                        details.className = 'file-details';
-                        const name = document.createElement('div');
-                        name.className = 'file-name';
-                        name.textContent = 'Web Browser';
-                        if (isYou) {
-                            const you = document.createElement('span');
-                            you.style.cssText = 'color:var(--brand-color); font-size:0.7rem; margin-left:8px;';
-                            you.textContent = '(YOU)';
-                            name.appendChild(you);
-                        }
-                        const info = document.createElement('div');
-                        info.className = 'file-size';
-                        info.textContent = 'IP: ' + ip + ' • ';
-                        const online = document.createElement('span');
-                        online.style.color = '#34D399';
-                        online.textContent = 'Online';
-                        info.appendChild(online);
-                        details.appendChild(name);
-                        details.appendChild(info);
-                        row.appendChild(details);
-                        deviceListContainer.appendChild(row);
-                    });
-                }
-
-                async function renameDevice(oldName) {
-                    const newName = prompt('Enter new name for ' + oldName + ':', oldName);
-                    if (newName && newName !== oldName) {
-                        await fetch('/api/rename_device?old=' + encodeURIComponent(oldName) + '&new=' + encodeURIComponent(newName), { method: 'POST' });
-                        fetchDevices();
-                    }
-                }
-
-                // Fetch files on load + poll every 5s
+                // Liste des fichiers au chargement, puis toutes les 5 s
                 fetchFiles();
-                fetchDevices();
                 setInterval(fetchFiles, 5000);
-                setInterval(fetchDevices, 5000);
             </script>
         </body>
         </html>

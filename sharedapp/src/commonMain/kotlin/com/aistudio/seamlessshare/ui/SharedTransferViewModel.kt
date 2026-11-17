@@ -19,6 +19,10 @@ interface SharedTransferViewModel {
     val webPortalPort: StateFlow<Int>
     val webPortalPin: StateFlow<String?>
     val webPortalClients: StateFlow<List<String>>
+    /** Chemin du lien d'accès direct au portail (pour son QR code), null si le portail est arrêté. */
+    val webPortalAccessPath: StateFlow<String?>
+    /** Destinataire issu d'un QR code ou d'un lien de connexion, en attente du choix du fichier. */
+    val scannedTarget: StateFlow<DiscoveryDevice?>
     val currentTheme: StateFlow<String>
     val localDeviceName: String
 
@@ -37,6 +41,9 @@ interface SharedTransferViewModel {
     fun cancelActiveTransfer()
     fun dismissActiveTransferState()
     fun dismissMultiTransfer()
+    /** Ouvre un lien de connexion (QR code scanné) ; false s'il n'est pas valide. */
+    fun openConnectionLink(text: String): Boolean
+    fun clearScannedTarget()
     fun clearAllHistory()
     fun deleteHistoryItem(id: Int)
 

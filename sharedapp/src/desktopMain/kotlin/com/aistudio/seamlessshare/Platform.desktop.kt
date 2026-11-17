@@ -146,3 +146,7 @@ fun getDesktopIpAddress(): String {
 }
 
 actual fun getPlatformName(): String = "Desktop"
+
+// Pas de caméra sur desktop : c'est l'ordinateur qui affiche le QR code.
+@Composable
+actual fun rememberQrScanner(): QrScanner? = null

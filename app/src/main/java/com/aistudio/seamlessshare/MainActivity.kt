@@ -1,6 +1,7 @@
 package com.aistudio.seamlessshare
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -34,10 +35,22 @@ class MainActivity : ComponentActivity() {
         if (needed.isNotEmpty()) permissionLauncher.launch(needed.toTypedArray())
     }
 
+    // QR code de connexion ouvert depuis l'appareil photo (lien seamlessshare://connect?...).
+    private fun handleConnectionLink(intent: Intent?) {
+        val link = intent?.data?.toString() ?: return
+        viewModel.openConnectionLink(link)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleConnectionLink(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) requestRuntimePermissions()
+        if (savedInstanceState == null) handleConnectionLink(intent)
         setContent {
             val currentTheme by viewModel.currentTheme.collectAsState()
             MyApplicationTheme(themeName = if (currentTheme == "Teal Breeze") "Deep Ocean" else currentTheme) {

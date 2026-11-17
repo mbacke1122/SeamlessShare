@@ -126,3 +126,30 @@ actual fun rememberPlatformFilePicker(): PlatformFilePicker {
 }
 
 actual fun getPlatformName(): String = "Android"
+
+@Composable
+actual fun rememberQrScanner(): QrScanner? {
+    val context = LocalContext.current
+    return remember(context) {
+        object : QrScanner {
+            override fun scan(onResult: (String) -> Unit, onError: (String) -> Unit) {
+                val options = com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions.Builder()
+                    .setBarcodeFormats(com.google.mlkit.vision.barcode.common.Barcode.FORMAT_QR_CODE)
+                    .build()
+                com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(context, options)
+                    .startScan()
+                    .addOnSuccessListener { barcode -> barcode.rawValue?.let(onResult) ?: onError("QR code illisible.") }
+                    .addOnFailureListener { e ->
+                        // Les messages des services Google sont en anglais et techniques : on les traduit.
+                        val unavailable = (e as? com.google.mlkit.common.MlKitException)?.errorCode ==
+                            com.google.mlkit.common.MlKitException.UNAVAILABLE
+                        onError(
+                            if (unavailable) "Le lecteur de QR code s'installe sur le téléphone. Réessayez dans quelques secondes."
+                            else "Impossible de lire le QR code. Réessayez, ou saisissez l'adresse IP à la main."
+                        )
+                    }
+                // Annulation par l'utilisateur : rien à signaler.
+            }
+        }
+    }
+}

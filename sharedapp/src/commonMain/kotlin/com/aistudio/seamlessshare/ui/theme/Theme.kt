@@ -18,13 +18,15 @@ val SuccessColor = Color(0xFF10B981)
 // 1. Deep Ocean (Sombre - Bleu profond)
 val DeepOceanBackground = Color(0xFF0F172A)
 val DeepOceanSurface = Color(0xFF1E293B)
-val DeepOceanPrimary = Color(0xFF3B82F6)
+// Bleu clair : texte et boutons restent au-dessus de 4,5:1 sur toutes les surfaces sombres
+// (4,83:1 au pire), avec un texte foncé sur les boutons (8,33:1).
+val DeepOceanPrimary = Color(0xFF7DB4FB)
 val DeepOceanSecondary = Color(0xFF60A5FA)
 val DeepOceanOnSurface = Color(0xFFF1F5F9)
 
 private val DeepOceanColorScheme = darkColorScheme(
     primary = DeepOceanPrimary,
-    onPrimary = Color.White,
+    onPrimary = DeepOceanBackground,
     primaryContainer = Color(0xFF1E3A8A),
     onPrimaryContainer = Color(0xFFDBEAFE),
     secondary = DeepOceanSecondary,
@@ -46,7 +48,7 @@ private val DeepOceanColorScheme = darkColorScheme(
     surfaceContainerHighest = Color(0xFF2E3C52),
     outline = Color(0xFF64748B),
     outlineVariant = Color(0xFF334155),
-    error = Color(0xFFF87171),
+    error = Color(0xFFFCA5A5),
     onError = Color(0xFF450A0A),
     errorContainer = Color(0xFF7F1D1D),
     onErrorContainer = Color(0xFFFEE2E2)
@@ -55,13 +57,14 @@ private val DeepOceanColorScheme = darkColorScheme(
 // 2. Sunset Glow (Sombre - Chaud)
 val SunsetBackground = Color(0xFF1A1C1E)
 val SunsetSurface = Color(0xFF2D2F31)
-val SunsetPrimary = Color(0xFFF4511E)
+// Orange clair : 4,87:1 au pire sur les surfaces sombres, texte foncé sur les boutons (8,51:1).
+val SunsetPrimary = Color(0xFFFF9E80)
 val SunsetSecondary = Color(0xFFFF8A65)
 val SunsetOnSurface = Color(0xFFECEFF1)
 
 private val SunsetColorScheme = darkColorScheme(
     primary = SunsetPrimary,
-    onPrimary = Color.White,
+    onPrimary = SunsetBackground,
     primaryContainer = Color(0xFF7A2810),
     onPrimaryContainer = Color(0xFFFFDBCF),
     secondary = SunsetSecondary,
@@ -83,7 +86,7 @@ private val SunsetColorScheme = darkColorScheme(
     surfaceContainerHighest = Color(0xFF424446),
     outline = Color(0xFF8E9192),
     outlineVariant = Color(0xFF3E4144),
-    error = Color(0xFFF87171),
+    error = Color(0xFFFCA5A5),
     onError = Color(0xFF450A0A),
     errorContainer = Color(0xFF7F1D1D),
     onErrorContainer = Color(0xFFFEE2E2)
@@ -92,7 +95,8 @@ private val SunsetColorScheme = darkColorScheme(
 // 3. Pure Snow (Clair - Minimaliste)
 val SnowBackground = Color(0xFFF8FAFC)
 val SnowSurface = Color(0xFFFFFFFF)
-val SnowPrimary = Color(0xFF2563EB)
+// Bleu foncé : 5,44:1 au pire sur les surfaces claires (dialogues compris), 6,7:1 avec le blanc.
+val SnowPrimary = Color(0xFF1D4ED8)
 val SnowSecondary = Color(0xFF64748B)
 val SnowOnSurface = Color(0xFF0F172A)
 
@@ -120,7 +124,7 @@ private val PureSnowColorScheme = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE2E8F0),
     outline = Color(0xFF94A3B8),
     outlineVariant = Color(0xFFE2E8F0),
-    error = Color(0xFFDC2626),
+    error = Color(0xFFB91C1C),
     onError = Color.White,
     errorContainer = Color(0xFFFEE2E2),
     onErrorContainer = Color(0xFF7F1D1D)
@@ -129,14 +133,16 @@ private val PureSnowColorScheme = lightColorScheme(
 // 4. Warm Amber (Clair - Chaud)
 val AmberBackground = Color(0xFFFFF8E1)
 val AmberSurface = Color(0xFFFFFFFF)
-val AmberPrimary = Color(0xFFFFB300)
+// L'ambre vif (#FFB300) ne servait pas de couleur de texte (1,5 à 1,8:1). Il reste la couleur des
+// fonds (primaryContainer) ; le texte et les boutons prennent un ambre foncé : 5,39:1 au pire.
+val AmberAccent = Color(0xFFFFB300)
+val AmberPrimary = Color(0xFF8A5300)
 val AmberSecondary = Color(0xFFFFD54F)
 val AmberOnSurface = Color(0xFF3E2723)
 
 private val AmberColorScheme = lightColorScheme(
     primary = AmberPrimary,
-    // Texte foncé : du blanc sur ce jaune serait illisible.
-    onPrimary = Color(0xFF3E2723),
+    onPrimary = Color.White,
     primaryContainer = Color(0xFFFFECB3),
     onPrimaryContainer = Color(0xFF3E2723),
     secondary = AmberSecondary,

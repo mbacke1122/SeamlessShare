@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,12 +20,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,6 +47,7 @@ import com.aistudio.seamlessshare.network.DiscoveryDevice
 import com.aistudio.seamlessshare.rememberPlatformClipboard
 import com.aistudio.seamlessshare.rememberPlatformFileOpener
 import com.aistudio.seamlessshare.rememberPlatformFilePicker
+import com.aistudio.seamlessshare.rememberQrScanner
 import com.aistudio.seamlessshare.ui.theme.SuccessColor
 import com.aistudio.seamlessshare.viewmodel.ActiveTransferState
 import java.net.Inet4Address
@@ -49,7 +57,7 @@ import java.util.*
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SeamlessShareApp(viewModel: SharedTransferViewModel, modifier: Modifier = Modifier) {
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val activeTransfer by viewModel.activeTransfer.collectAsState()
     val wifiIpAddress = remember { getLocalWifiIpAddress() }
     var showThemeDialog by remember { mutableStateOf(false) }
@@ -102,19 +110,19 @@ fun SeamlessShareApp(viewModel: SharedTransferViewModel, modifier: Modifier = Mo
                 NavigationBarItem(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    label = { Text("Envoyer") },
+                    label = { NavLabel("Envoyer") },
                     icon = { Icon(Icons.Outlined.Upload, contentDescription = null) }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    label = { Text("Recevoir") },
+                    label = { NavLabel("Recevoir") },
                     icon = { Icon(Icons.Outlined.Download, contentDescription = null) }
                 )
                 NavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
-                    label = { Text("Historique") },
+                    label = { NavLabel("Historique") },
                     icon = { Icon(Icons.Outlined.History, contentDescription = null) }
                 )
             }
@@ -133,6 +141,29 @@ fun SeamlessShareApp(viewModel: SharedTransferViewModel, modifier: Modifier = Mo
         }
     }
 }
+
+/**
+ * Libellé d'onglet de la barre du bas, toujours sur une ligne. Il suit la taille du texte choisie
+ * dans les réglages jusqu'à 150 % : au-delà, « Historique » ne tient plus dans le tiers d'un
+ * écran de téléphone et se cassait au milieu du mot.
+ */
+@Composable
+private fun NavLabel(text: String) {
+    val density = LocalDensity.current
+    val base = MaterialTheme.typography.labelMedium.fontSize.value
+    val size = base * minOf(density.fontScale, 1.5f) / density.fontScale
+    Text(text, maxLines = 1, softWrap = false, fontSize = size.sp)
+}
+
+/**
+ * Couleurs d'interrupteur lisibles : à l'arrêt, la bordure et la pastille prennent
+ * onSurfaceVariant (7:1 environ) au lieu d'outline, trop pâle dans les thèmes clairs (2,1 à 2,6:1).
+ */
+@Composable
+fun readableSwitchColors() = SwitchDefaults.colors(
+    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant
+)
 
 /** Icône selon le type d'appareil annoncé lors de la découverte. */
 fun deviceIcon(platform: String?): ImageVector = when (platform) {
@@ -165,6 +196,17 @@ fun SendScreen(viewModel: SharedTransferViewModel) {
     var showDirectIpDialog by remember { mutableStateOf(false) }
 
     val filePicker = rememberPlatformFilePicker()
+    val qrScanner = rememberQrScanner()
+    val scannedTarget by viewModel.scannedTarget.collectAsState()
+    var scanError by remember { mutableStateOf<String?>(null) }
+
+    // Un QR code scanné (ou ouvert depuis l'appareil photo) choisit directement le destinataire.
+    LaunchedEffect(scannedTarget) {
+        scannedTarget?.let {
+            selectedTargetDevice = it
+            viewModel.clearScannedTarget()
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -203,6 +245,31 @@ fun SendScreen(viewModel: SharedTransferViewModel) {
                             Spacer(Modifier.width(8.dp))
                             Text("Rechercher des appareils")
                         }
+                    }
+                    if (qrScanner != null) {
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = {
+                                scanError = null
+                                qrScanner.scan(
+                                    onResult = { text ->
+                                        if (!viewModel.openConnectionLink(text)) {
+                                            scanError = "Ce QR code n'est pas un code de connexion Seamless Share."
+                                        }
+                                    },
+                                    onError = { message -> scanError = message }
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Scanner un QR code")
+                        }
+                    }
+                    scanError?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -280,7 +347,7 @@ fun SendScreen(viewModel: SharedTransferViewModel) {
     selectedTargetDevice?.let { target ->
         Dialog(onDismissRequest = { selectedTargetDevice = null }) {
             Card(shape = RoundedCornerShape(16.dp)) {
-                Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Que voulez-vous envoyer ?", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     Text("Destinataire : ${target.name}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
@@ -324,7 +391,7 @@ fun DirectIpDialog(initialIp: String, onDismiss: () -> Unit, onConfirm: (ip: Str
 
     Dialog(onDismissRequest = onDismiss) {
         Card(shape = RoundedCornerShape(16.dp)) {
-            Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Envoyer à une adresse IP", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Text(
                     "L'adresse et le port sont affichés dans l'onglet « Recevoir » de l'autre appareil.",
@@ -338,6 +405,9 @@ fun DirectIpDialog(initialIp: String, onDismiss: () -> Unit, onConfirm: (ip: Str
                     placeholder = { Text("192.168.1.20") },
                     singleLine = true,
                     isError = ipInput.isNotEmpty() && !ipValid,
+                    supportingText = if (ipInput.isNotEmpty() && !ipValid) {
+                        { Text("Format attendu : quatre nombres séparés par des points, par exemple 192.168.1.20.") }
+                    } else null,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -346,13 +416,16 @@ fun DirectIpDialog(initialIp: String, onDismiss: () -> Unit, onConfirm: (ip: Str
                     label = { Text("Port") },
                     singleLine = true,
                     isError = portInput.isNotEmpty() && port == null,
+                    supportingText = if (portInput.isNotEmpty() && port == null) {
+                        { Text("Le port est un nombre entre 1 et 65535.") }
+                    } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Annuler") }
+                    TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) { Text("Annuler") }
                     Spacer(Modifier.width(8.dp))
-                    Button(onClick = { onConfirm(ipInput.trim(), port!!) }, enabled = ipValid && port != null) { Text("Continuer") }
+                    Button(onClick = { onConfirm(ipInput.trim(), port!!) }, enabled = ipValid && port != null, modifier = Modifier.focusRing()) { Text("Continuer") }
                 }
             }
         }
@@ -367,6 +440,7 @@ fun ReceiveScreen(viewModel: SharedTransferViewModel, wifiIpAddress: String?) {
     val webPortalPort by viewModel.webPortalPort.collectAsState()
     val webPortalPin by viewModel.webPortalPin.collectAsState()
     val webPortalClients by viewModel.webPortalClients.collectAsState()
+    val webPortalAccessPath by viewModel.webPortalAccessPath.collectAsState()
     val clipboard = rememberPlatformClipboard()
 
     val historyList by viewModel.transferHistory.collectAsState()
@@ -407,6 +481,21 @@ fun ReceiveScreen(viewModel: SharedTransferViewModel, wifiIpAddress: String?) {
                         Spacer(Modifier.width(8.dp))
                         Text("Copier l'adresse")
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        QrCode(
+                            com.aistudio.seamlessshare.network.ConnectionLink.build(wifiIpAddress, activePort, localDeviceName),
+                            description = "QR code de connexion",
+                            modifier = Modifier.size(170.dp)
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Un autre téléphone peut scanner ce code avec Seamless Share pour vous envoyer un fichier.",
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
@@ -420,7 +509,12 @@ fun ReceiveScreen(viewModel: SharedTransferViewModel, wifiIpAddress: String?) {
                         Text("Portail web", fontWeight = FontWeight.Bold)
                         Text("Échanger avec un navigateur, sans application", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(checked = isWebPortalActive, onCheckedChange = { viewModel.toggleWebPortal() })
+                    Switch(
+                        checked = isWebPortalActive,
+                        onCheckedChange = { viewModel.toggleWebPortal() },
+                        colors = readableSwitchColors(),
+                        modifier = Modifier.semantics { contentDescription = "Portail web" }
+                    )
                 }
 
                 if (isWebPortalActive) {
@@ -428,6 +522,19 @@ fun ReceiveScreen(viewModel: SharedTransferViewModel, wifiIpAddress: String?) {
                     Text("Ouvrez cette adresse dans le navigateur :", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(portalUrl, fontFamily = FontFamily.Monospace, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text("Code PIN : ${formatVerificationCode(webPortalPin)}", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+                    val accessPath = webPortalAccessPath
+                    if (wifiIpAddress != null && accessPath != null) {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            QrCode(portalUrl + accessPath, description = "QR code du portail web", modifier = Modifier.size(170.dp))
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "Scannez-le avec l'appareil photo d'un autre appareil : le portail s'ouvre sans saisir le code.",
+                                fontSize = 12.sp,
+                                textAlign = TextAlign.Center,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
 
                     if (webPortalClients.isNotEmpty()) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -535,7 +642,7 @@ fun ActiveTransferDialog(state: ActiveTransferState, viewModel: SharedTransferVi
     ) {
         Card(shape = RoundedCornerShape(24.dp)) {
             Column(
-                Modifier.padding(24.dp).widthIn(max = 420.dp),
+                Modifier.verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 420.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -641,7 +748,7 @@ fun ConnectivityDialog(onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Card(shape = RoundedCornerShape(24.dp)) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -658,7 +765,7 @@ fun ConnectivityDialog(onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
-                TextButton(onClick = onDismiss) { Text("Ignorer") }
+                TextButton(onClick = onDismiss, modifier = Modifier.focusRing()) { Text("Ignorer") }
             }
         }
     }
@@ -669,21 +776,25 @@ fun ThemeSelectionDialog(currentTheme: String, onThemeSelected: (String) -> Unit
     val isAndroid = getPlatformName() == "Android"
     val themes = buildList {
         add(ThemeOption("System", if (isAndroid) "Automatique" else "Comme Windows (clair ou sombre)", Color.Gray))
-        add(ThemeOption("Deep Ocean", "Sombre, bleu profond", Color(0xFF3B82F6)))
-        if (isAndroid) add(ThemeOption("Sunset Glow", "Sombre, tons chauds", Color(0xFFF4511E)))
-        add(ThemeOption("Pure Snow", "Clair, épuré", Color(0xFF2563EB)))
+        add(ThemeOption("Deep Ocean", "Sombre, bleu profond", Color(0xFF7DB4FB)))
+        if (isAndroid) add(ThemeOption("Sunset Glow", "Sombre, tons chauds", Color(0xFFFF9E80)))
+        add(ThemeOption("Pure Snow", "Clair, épuré", Color(0xFF1D4ED8)))
         if (isAndroid) add(ThemeOption("Warm Amber", "Clair, tons chauds", Color(0xFFFFB300)))
     }
     Dialog(onDismissRequest = onDismiss) {
         Card(shape = RoundedCornerShape(24.dp)) {
             Column(Modifier.padding(24.dp).widthIn(max = 400.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Thème", fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                Column(
+                    Modifier.weight(1f, fill = false).selectableGroup().verticalScroll(rememberScrollState()).padding(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                 themes.forEach { theme ->
                     val isSelected = theme.name == currentTheme
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        Modifier.fillMaxWidth().focusRing(12.dp).clip(RoundedCornerShape(12.dp))
                             .background(if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-                            .clickable { onThemeSelected(theme.name) }
+                            .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onThemeSelected(theme.name) })
                             .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -693,10 +804,11 @@ fun ThemeSelectionDialog(currentTheme: String, onThemeSelected: (String) -> Unit
                             Text(theme.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Text(theme.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (isSelected) Icon(Icons.Outlined.Check, contentDescription = "Sélectionné", tint = MaterialTheme.colorScheme.primary)
+                        if (isSelected) Icon(Icons.Outlined.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     }
                 }
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Fermer") }
+                }
+                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).focusRing()) { Text("Fermer") }
             }
         }
     }

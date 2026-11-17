@@ -28,10 +28,16 @@ import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.awtTransferable
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,6 +49,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.aistudio.seamlessshare.data.LOCAL_STORAGE_PEER
 import com.aistudio.seamlessshare.data.TransferEntity
 import com.aistudio.seamlessshare.getDesktopIpAddress
+import com.aistudio.seamlessshare.network.ConnectionLink
 import com.aistudio.seamlessshare.network.DiscoveryDevice
 import com.aistudio.seamlessshare.ui.*
 import com.aistudio.seamlessshare.ui.theme.SuccessColor
@@ -64,6 +71,7 @@ import javax.swing.JFileChooser
 enum class DesktopTab(val label: String, val icon: ImageVector) {
     SEND("Envoyer", Icons.Outlined.Upload),
     RECEIVE("Recevoir", Icons.Outlined.Download),
+    PORTAL("Portail web", Icons.Outlined.Language),
     HISTORY("Historique", Icons.Outlined.History)
 }
 
@@ -91,6 +99,11 @@ class DesktopUiState(val viewModel: DesktopTransferViewModel) {
 
     fun send(paths: List<String>) {
         if (paths.isEmpty()) return
+        // Sur l'onglet Portail web, un fichier déposé ou choisi est partagé sur le portail.
+        if (tab == DesktopTab.PORTAL) {
+            shareOnPortal(paths)
+            return
+        }
         tab = DesktopTab.SEND
         if (isBusy) {
             notice = "Un transfert est déjà en cours. Attendez sa fin ou annulez-le."
@@ -117,6 +130,15 @@ class DesktopUiState(val viewModel: DesktopTransferViewModel) {
         }
     }
 
+    var portalNotice by mutableStateOf<String?>(null)
+
+    fun shareOnPortal(paths: List<String>) {
+        val ignored = viewModel.addSharedFiles(paths)
+        portalNotice = if (ignored > 0) {
+            "Les dossiers ne peuvent pas être partagés sur le portail. Envoyez-les en .zip, ou partagez leurs fichiers."
+        } else null
+    }
+
     fun pickFiles() {
         // Sélecteur natif de Windows (et non celui de Swing), avec sélection multiple.
         val dialog = FileDialog(window, "Choisir les fichiers à envoyer", FileDialog.LOAD).apply {
@@ -127,6 +149,10 @@ class DesktopUiState(val viewModel: DesktopTransferViewModel) {
     }
 
     fun pickFolder() {
+        if (tab == DesktopTab.PORTAL) {
+            portalNotice = "Les dossiers ne peuvent pas être partagés sur le portail. Ajoutez leurs fichiers."
+            return
+        }
         val chooser = JFileChooser().apply {
             dialogTitle = "Choisir un dossier à envoyer"
             fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
@@ -170,7 +196,8 @@ class DesktopUiState(val viewModel: DesktopTransferViewModel) {
                 Key.V -> { sendClipboard(); return true }
                 Key.One -> { tab = DesktopTab.SEND; return true }
                 Key.Two -> { tab = DesktopTab.RECEIVE; return true }
-                Key.Three -> { tab = DesktopTab.HISTORY; return true }
+                Key.Three -> { tab = DesktopTab.PORTAL; return true }
+                Key.Four -> { tab = DesktopTab.HISTORY; return true }
             }
         }
         if (event.key == Key.F5) {
@@ -253,6 +280,7 @@ fun DesktopMainScreen(ui: DesktopUiState) {
                         when (ui.tab) {
                             DesktopTab.SEND -> SendPane(ui)
                             DesktopTab.RECEIVE -> ReceivePane(ui)
+                            DesktopTab.PORTAL -> PortalPane(ui)
                             DesktopTab.HISTORY -> HistoryPane(ui)
                         }
                     }
@@ -260,7 +288,7 @@ fun DesktopMainScreen(ui: DesktopUiState) {
                 }
             }
 
-            if (isDragging) DropOverlay(ui.selectedDevice)
+            if (isDragging) DropOverlay(ui.selectedDevice, toPortal = ui.tab == DesktopTab.PORTAL)
         }
     }
 
@@ -328,13 +356,13 @@ private fun SideNavigation(ui: DesktopUiState) {
                     onClick = { ui.tab = tab },
                     icon = { Icon(tab.icon, contentDescription = null) },
                     label = { Text(tab.label) },
-                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                    modifier = Modifier.focusRing().pointerHoverIcon(PointerIcon.Hand)
                 )
             }
         }
         Spacer(Modifier.weight(1f))
         WithTooltip("Thème", placementRight = true) {
-            IconButton(onClick = { ui.showThemeDialog = true }, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
+            IconButton(onClick = { ui.showThemeDialog = true }, modifier = Modifier.focusRing().pointerHoverIcon(PointerIcon.Hand)) {
                 Icon(Icons.Outlined.Palette, contentDescription = "Choisir un thème")
             }
         }
@@ -359,14 +387,17 @@ private fun SendPane(ui: DesktopUiState) {
         }
     }
 
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val listWidth = if (maxWidth < 800.dp) 240.dp else 300.dp
     Row(Modifier.fillMaxSize()) {
-        DeviceList(ui, devices, Modifier.width(300.dp).fillMaxHeight())
+        DeviceList(ui, devices, Modifier.width(listWidth).fillMaxHeight())
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Column(Modifier.weight(1f).fillMaxHeight().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             RecipientBanner(ui)
             DropZone(ui, Modifier.weight(1f).fillMaxWidth())
             ui.notice?.let { NoticeBar(it, onClose = { ui.notice = null }) }
         }
+    }
     }
 }
 
@@ -379,7 +410,7 @@ private fun DeviceList(ui: DesktopUiState, devices: List<DiscoveryDevice>, modif
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Appareils à proximité", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             WithTooltip("Relancer la recherche  (F5)") {
-                IconButton(onClick = { viewModel.refreshDiscovery() }, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
+                IconButton(onClick = { viewModel.refreshDiscovery() }, modifier = Modifier.focusRing().pointerHoverIcon(PointerIcon.Hand)) {
                     Icon(Icons.Outlined.Refresh, contentDescription = "Relancer la recherche", modifier = Modifier.size(20.dp))
                 }
             }
@@ -410,7 +441,7 @@ private fun DeviceList(ui: DesktopUiState, devices: List<DiscoveryDevice>, modif
         Spacer(Modifier.height(8.dp))
         TextButton(
             onClick = { ui.showManualDialog = true },
-            modifier = Modifier.padding(horizontal = 12.dp).pointerHoverIcon(PointerIcon.Hand)
+            modifier = Modifier.padding(horizontal = 12.dp).focusRing().pointerHoverIcon(PointerIcon.Hand)
         ) {
             Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
@@ -421,19 +452,20 @@ private fun DeviceList(ui: DesktopUiState, devices: List<DiscoveryDevice>, modif
 
 @Composable
 private fun DeviceRow(device: DiscoveryDevice, selected: Boolean, onClick: () -> Unit) {
-    WithTooltip("${device.ip}  ·  port ${device.port}") {
+    WithTooltip("${device.name}  ·  ${device.ip}  ·  port ${device.port}") {
         Surface(
             onClick = onClick,
             shape = RoundedCornerShape(10.dp),
             color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
             contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).pointerHoverIcon(PointerIcon.Hand)
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).focusRing(10.dp).pointerHoverIcon(PointerIcon.Hand)
         ) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(deviceIcon(device.platform), contentDescription = null)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(device.name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // Deux lignes : avec un grand texte, le nom ne doit pas être réduit à « THYRIO… ».
+                    Text(device.name, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(platformLabel(device.platform), style = MaterialTheme.typography.bodySmall, color = LocalContentColor.current.copy(alpha = 0.75f))
                 }
                 if (selected) Icon(Icons.Outlined.CheckCircle, contentDescription = "Sélectionné", modifier = Modifier.size(20.dp))
@@ -463,12 +495,13 @@ private fun RecipientBanner(ui: DesktopUiState) {
             Spacer(Modifier.width(12.dp))
             Text(text, modifier = Modifier.weight(1f), fontWeight = if (target != null) FontWeight.SemiBold else FontWeight.Normal)
             if (pending.isNotEmpty()) {
-                TextButton(onClick = { ui.pendingPaths = emptyList() }) { Text("Annuler") }
+                TextButton(onClick = { ui.pendingPaths = emptyList() }, modifier = Modifier.focusRing()) { Text("Annuler") }
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DropZone(ui: DesktopUiState, modifier: Modifier) {
     Surface(
@@ -479,14 +512,15 @@ private fun DropZone(ui: DesktopUiState, modifier: Modifier) {
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest
     ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().padding(24.dp),
+            Modifier.fillMaxWidth().heightIn(min = maxHeight).verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(Icons.Outlined.UploadFile, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
             Spacer(Modifier.height(12.dp))
-            Text("Glissez des fichiers ou des dossiers ici", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("Glissez des fichiers ou des dossiers ici", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
             Text(
                 "Plusieurs éléments ou un dossier partent dans une seule archive .zip.",
@@ -495,16 +529,19 @@ private fun DropZone(ui: DesktopUiState, modifier: Modifier) {
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 WithTooltip("Ctrl+O") {
-                    Button(onClick = { ui.pickFiles() }, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
+                    Button(onClick = { ui.pickFiles() }, modifier = Modifier.focusRing().pointerHoverIcon(PointerIcon.Hand)) {
                         Icon(Icons.Outlined.InsertDriveFile, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Choisir des fichiers…")
                     }
                 }
                 WithTooltip("Ctrl+Maj+O") {
-                    OutlinedButton(onClick = { ui.pickFolder() }, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
+                    OutlinedButton(onClick = { ui.pickFolder() }, modifier = Modifier.focusRing().pointerHoverIcon(PointerIcon.Hand)) {
                         Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Choisir un dossier…")
@@ -513,18 +550,19 @@ private fun DropZone(ui: DesktopUiState, modifier: Modifier) {
             }
             Spacer(Modifier.height(8.dp))
             WithTooltip("Ctrl+V") {
-                TextButton(onClick = { ui.sendClipboard() }, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
+                TextButton(onClick = { ui.sendClipboard() }, modifier = Modifier.focusRing().pointerHoverIcon(PointerIcon.Hand)) {
                     Icon(Icons.Outlined.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Envoyer le texte du presse-papiers")
+                    Text("Envoyer le texte du presse-papiers", textAlign = TextAlign.Center)
                 }
             }
+        }
         }
     }
 }
 
 @Composable
-private fun DropOverlay(target: DiscoveryDevice?) {
+private fun DropOverlay(target: DiscoveryDevice?, toPortal: Boolean) {
     Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f)).padding(32.dp),
         contentAlignment = Alignment.Center
@@ -539,7 +577,11 @@ private fun DropOverlay(target: DiscoveryDevice?) {
                 Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(48.dp))
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    if (target != null) "Déposez pour envoyer à ${target.name}" else "Déposez, puis choisissez le destinataire",
+                    when {
+                        toPortal -> "Déposez pour partager sur le portail web"
+                        target != null -> "Déposez pour envoyer à ${target.name}"
+                        else -> "Déposez, puis choisissez le destinataire"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -555,7 +597,7 @@ private fun NoticeBar(text: String, onClose: () -> Unit) {
             Icon(Icons.Outlined.Info, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(12.dp))
             Text(text, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, contentDescription = "Fermer", modifier = Modifier.size(18.dp)) }
+            IconButton(onClick = onClose, modifier = Modifier.focusRing()) { Icon(Icons.Outlined.Close, contentDescription = "Fermer", modifier = Modifier.size(18.dp)) }
         }
     }
 }
@@ -578,7 +620,11 @@ private fun ReceivePane(ui: DesktopUiState) {
     ) {
         Text("Recevoir", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
 
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.height(IntrinsicSize.Max)) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+            modifier = Modifier.weight(1f).fillMaxHeight()
+        ) {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val ready = activePort > 0
@@ -597,7 +643,7 @@ private fun ReceivePane(ui: DesktopUiState) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { viewModel.receiveDirectory.mkdirs(); openFile(viewModel.receiveDirectory.absolutePath) },
-                        modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)
+                        modifier = Modifier.focusRing().pointerHoverIcon(PointerIcon.Hand)
                     ) {
                         Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
@@ -606,11 +652,16 @@ private fun ReceivePane(ui: DesktopUiState) {
                 }
             }
         }
+        ConnectionQrCard(
+            link = if (activePort > 0) ConnectionLink.build(ipAddress, activePort, viewModel.localDeviceName) else null,
+            modifier = Modifier.width(260.dp).fillMaxHeight()
+        )
+        }
 
         if (received.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Derniers fichiers reçus", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                TextButton(onClick = { ui.tab = DesktopTab.HISTORY }) { Text("Tout l'historique") }
+                TextButton(onClick = { ui.tab = DesktopTab.HISTORY }, modifier = Modifier.focusRing()) { Text("Tout l'historique") }
             }
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {
                 Column {
@@ -630,16 +681,226 @@ private fun InfoRow(label: String, value: String, monospace: Boolean = false, co
                 value,
                 fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
             )
             if (copyValue != null) {
                 WithTooltip("Copier") {
-                    IconButton(onClick = { copyToClipboard(copyValue) }, modifier = Modifier.size(32.dp).pointerHoverIcon(PointerIcon.Hand)) {
+                    IconButton(onClick = { copyToClipboard(copyValue) }, modifier = Modifier.focusRing().size(32.dp).pointerHoverIcon(PointerIcon.Hand)) {
                         Icon(Icons.Outlined.ContentCopy, contentDescription = "Copier", modifier = Modifier.size(16.dp))
                     }
                 }
+            }
+        }
+    }
+}
+
+/** QR code à scanner avec Seamless Share sur le téléphone pour choisir cet ordinateur. */
+@Composable
+private fun ConnectionQrCard(link: String?, modifier: Modifier) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), modifier = modifier) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Connexion par QR code", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(12.dp))
+            if (link != null) {
+                QrCode(link, description = "QR code de connexion à cet ordinateur", modifier = Modifier.size(180.dp))
+            } else {
+                Box(Modifier.size(180.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Dans Seamless Share sur le téléphone : Envoyer › Scanner un QR code.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+// ============================================================================================
+// Portail web
+// ============================================================================================
+
+@Composable
+private fun PortalPane(ui: DesktopUiState) {
+    val viewModel = ui.viewModel
+    val active by viewModel.isWebPortalActive.collectAsState()
+    val error by viewModel.webPortalError.collectAsState()
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Portail web", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Pour les appareils sans l'application : téléphone, tablette ou autre ordinateur ouvrent le portail dans leur navigateur.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            Text(if (active) "Ouvert" else "Fermé", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(8.dp))
+            Switch(
+                checked = active,
+                onCheckedChange = { viewModel.toggleWebPortal() },
+                colors = readableSwitchColors(),
+                modifier = Modifier.focusRing().pointerHoverIcon(PointerIcon.Hand).semantics { contentDescription = "Portail web" }
+            )
+        }
+        error?.let { NoticeBar(it, onClose = {}) }
+        ui.portalNotice?.let { NoticeBar(it, onClose = { ui.portalNotice = null }) }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.height(IntrinsicSize.Max)) {
+            PortalAccessCard(viewModel, active, Modifier.width(300.dp).fillMaxHeight())
+            SharedFilesCard(ui, Modifier.weight(1f).fillMaxHeight())
+        }
+    }
+}
+
+@Composable
+private fun PortalAccessCard(viewModel: DesktopTransferViewModel, active: Boolean, modifier: Modifier) {
+    val port by viewModel.webPortalPort.collectAsState()
+    val pin by viewModel.webPortalPin.collectAsState()
+    val accessPath by viewModel.webPortalAccessPath.collectAsState()
+    val clients by viewModel.webPortalClients.collectAsState()
+    val ipAddress = remember { getDesktopIpAddress() }
+    val url = "http://$ipAddress:$port"
+
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), modifier = modifier) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!active || accessPath == null) {
+                Icon(Icons.Outlined.Language, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
+                Text("Le portail est fermé", fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Ouvrez-le pour obtenir un QR code et une adresse à ouvrir dans un navigateur. Un code protège l'accès.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Button(onClick = { viewModel.toggleWebPortal() }, modifier = Modifier.focusRing().pointerHoverIcon(PointerIcon.Hand)) { Text("Ouvrir le portail") }
+            } else {
+                Text("1. Scannez avec l'appareil photo", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                QrCode(url + accessPath, description = "QR code d'accès au portail web", modifier = Modifier.size(200.dp))
+                Text(
+                    "Le portail s'ouvre directement, sans code.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("2. Ou ouvrez cette adresse", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(url, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f, fill = false))
+                    WithTooltip("Copier l'adresse") {
+                        IconButton(onClick = { copyToClipboard(url) }, modifier = Modifier.focusRing().size(32.dp).pointerHoverIcon(PointerIcon.Hand)) {
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = "Copier l'adresse", modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+                Text("puis saisissez le code", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    formatVerificationCode(pin),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                if (clients.isNotEmpty()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text("Navigateurs connectés", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    clients.forEach { ip ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(8.dp).background(SuccessColor, CircleShape))
+                            Spacer(Modifier.width(8.dp))
+                            Text(ip, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SharedFilesCard(ui: DesktopUiState, modifier: Modifier) {
+    val viewModel = ui.viewModel
+    val shared by viewModel.sharedFiles.collectAsState()
+    val upload by viewModel.portalUpload.collectAsState()
+
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), modifier = modifier) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Fichiers à télécharger", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Seuls ces fichiers sont visibles dans le navigateur.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                WithTooltip("Ctrl+O") {
+                    Button(onClick = { ui.pickFiles() }, modifier = Modifier.focusRing().pointerHoverIcon(PointerIcon.Hand)) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Ajouter des fichiers…")
+                    }
+                }
+            }
+
+            if (shared.isEmpty()) {
+                Box(
+                    Modifier.fillMaxWidth().heightIn(min = 140.dp)
+                        .border(BorderStroke(2.dp, MaterialTheme.colorScheme.outlineVariant), RoundedCornerShape(12.dp))
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Outlined.UploadFile, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Glissez des fichiers ici pour les partager.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                Column {
+                    shared.forEach { file ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.InsertDriveFile, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                WithTooltip(file.name) {
+                                    Text(file.name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Text(
+                                    if (file.exists()) formatFileSize(file.length()) else "Fichier introuvable",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (file.exists()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                                )
+                            }
+                            RowAction(Icons.Outlined.Close, "Ne plus partager (le fichier est conservé)") { viewModel.removeSharedFile(file) }
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text(
+                "Les fichiers envoyés depuis un navigateur arrivent dans ${viewModel.receiveDirectory.absolutePath}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            upload?.let { current ->
+                Text("Réception de ${current.fileName}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                LinearProgressIndicator(
+                    progress = { if (current.total > 0) current.bytes.toFloat() / current.total else 0f },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(formatProgressBytes(current.bytes, current.total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -659,7 +920,7 @@ private fun HistoryPane(ui: DesktopUiState) {
             Text("Historique", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (history.isNotEmpty()) {
                 WithTooltip("Vide la liste sans supprimer aucun fichier") {
-                    TextButton(onClick = { viewModel.clearAllHistory() }) { Text("Vider la liste") }
+                    TextButton(onClick = { viewModel.clearAllHistory() }, modifier = Modifier.focusRing()) { Text("Vider la liste") }
                 }
             }
         }
@@ -687,6 +948,8 @@ private fun HistoryPane(ui: DesktopUiState) {
 private fun HistoryRow(item: TransferEntity, onRemove: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    // Un bouton qui reçoit le focus clavier doit être visible : les actions apparaissent aussi au focus.
+    var actionsFocused by remember { mutableStateOf(false) }
     val path = item.localPath
     val exists = path != null && File(path).exists()
 
@@ -726,7 +989,7 @@ private fun HistoryRow(item: TransferEntity, onRemove: () -> Unit) {
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Row(Modifier.alpha(if (hovered) 1f else 0f)) {
+        Row(Modifier.onFocusChanged { actionsFocused = it.hasFocus }.alpha(if (hovered || actionsFocused) 1f else 0f)) {
             if (exists) {
                 RowAction(Icons.Outlined.OpenInNew, "Ouvrir") { openFile(path!!) }
                 RowAction(Icons.Outlined.FolderOpen, "Afficher dans le dossier") { revealInFolder(path!!) }
@@ -739,7 +1002,7 @@ private fun HistoryRow(item: TransferEntity, onRemove: () -> Unit) {
 @Composable
 private fun RowAction(icon: ImageVector, label: String, onClick: () -> Unit) {
     WithTooltip(label) {
-        IconButton(onClick = onClick, modifier = Modifier.size(36.dp).pointerHoverIcon(PointerIcon.Hand)) {
+        IconButton(onClick = onClick, modifier = Modifier.focusRing().size(36.dp).pointerHoverIcon(PointerIcon.Hand)) {
             Icon(icon, contentDescription = label, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -749,6 +1012,7 @@ private fun RowAction(icon: ImageVector, label: String, onClick: () -> Unit) {
 // Transfert en cours (panneau non bloquant)
 // ============================================================================================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TransferPanel(state: ActiveTransferState, viewModel: DesktopTransferViewModel) {
     val visibleStates = setOf("CONNECTING", "ZIPPING", "AWAITING_REMOTE_APPROVAL", "TRANSFERRING", "COMPLETED", "FAILED")
@@ -769,7 +1033,12 @@ private fun TransferPanel(state: ActiveTransferState, viewModel: DesktopTransfer
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface) {
         Column {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+            Row(Modifier.weight(1f).widthIn(min = 280.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     when (state.status) {
                         "FAILED" -> Icons.Outlined.ErrorOutline
@@ -781,19 +1050,18 @@ private fun TransferPanel(state: ActiveTransferState, viewModel: DesktopTransfer
                 )
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, fontWeight = FontWeight.SemiBold)
+                    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+                    Text(buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(title) }
                         if (state.peerName.isNotEmpty()) {
-                            Text(
-                                (if (state.direction == "RECEIVE") "  ·  de " else "  ·  vers ") + state.peerName,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            withStyle(SpanStyle(color = secondary)) {
+                                append(if (state.direction == "RECEIVE") "  ·  de " else "  ·  vers ")
+                                append(state.peerName)
+                            }
                         }
-                    }
+                    })
                     if (state.fileName.isNotEmpty() && !isText) {
-                        Text(state.fileName, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(state.fileName, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     when (state.status) {
                         "TRANSFERRING" -> {
@@ -822,25 +1090,27 @@ private fun TransferPanel(state: ActiveTransferState, viewModel: DesktopTransfer
                         )
                     }
                 }
-                Spacer(Modifier.width(16.dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 when (state.status) {
                     "COMPLETED" -> {
                         val saved = state.localSavedPath
                         if (saved != null && state.direction == "RECEIVE") {
-                            TextButton(onClick = { openFile(saved) }) { Text("Ouvrir") }
-                            TextButton(onClick = { revealInFolder(saved) }) { Text("Afficher dans le dossier") }
+                            TextButton(onClick = { openFile(saved) }, modifier = Modifier.focusRing()) { Text("Ouvrir") }
+                            TextButton(onClick = { revealInFolder(saved) }, modifier = Modifier.focusRing()) { Text("Afficher dans le dossier") }
                         }
-                        IconButton(onClick = { viewModel.dismissActiveTransferState() }) {
+                        IconButton(onClick = { viewModel.dismissActiveTransferState() }, modifier = Modifier.focusRing()) {
                             Icon(Icons.Outlined.Close, contentDescription = "Fermer")
                         }
                     }
-                    "FAILED" -> IconButton(onClick = { viewModel.dismissActiveTransferState() }) {
+                    "FAILED" -> IconButton(onClick = { viewModel.dismissActiveTransferState() }, modifier = Modifier.focusRing()) {
                         Icon(Icons.Outlined.Close, contentDescription = "Fermer")
                     }
-                    else -> OutlinedButton(onClick = { viewModel.cancelActiveTransfer() }, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) {
+                    else -> OutlinedButton(onClick = { viewModel.cancelActiveTransfer() }, modifier = Modifier.focusRing().pointerHoverIcon(PointerIcon.Hand)) {
                         Text("Annuler")
                     }
                 }
+            }
             }
         }
     }
@@ -850,6 +1120,7 @@ private fun TransferPanel(state: ActiveTransferState, viewModel: DesktopTransfer
 // Dialogues de décision
 // ============================================================================================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CodeDialog(
     title: String,
@@ -864,7 +1135,7 @@ private fun CodeDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(dismissOnClickOutside = false)) {
         Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(
-                Modifier.width(420.dp).padding(28.dp),
+                Modifier.width(420.dp).verticalScroll(rememberScrollState()).padding(28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -881,9 +1152,9 @@ private fun CodeDialog(
                 )
                 Text(message, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) { Text(dismissLabel) }
-                    Button(onClick = onConfirm, modifier = Modifier.pointerHoverIcon(PointerIcon.Hand)) { Text(confirmLabel) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRing().pointerHoverIcon(PointerIcon.Hand)) { Text(dismissLabel) }
+                    Button(onClick = onConfirm, modifier = Modifier.focusRing().pointerHoverIcon(PointerIcon.Hand)) { Text(confirmLabel) }
                 }
             }
         }

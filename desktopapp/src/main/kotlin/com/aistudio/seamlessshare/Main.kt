@@ -123,6 +123,15 @@ fun main() {
                 }
             }
 
+            // Fichier déposé depuis le navigateur d'un autre appareil (portail web).
+            val portalReception by viewModel.lastPortalReception.collectAsState()
+            LaunchedEffect(portalReception) {
+                val received = portalReception ?: return@LaunchedEffect
+                if (!isVisible || !window.isFocused) {
+                    trayState.sendNotification(Notification("Fichier reçu par le portail web", received.fileName))
+                }
+            }
+
             MyApplicationTheme(themeName = theme) {
                 DesktopMainScreen(ui)
             }
