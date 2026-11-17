@@ -11,6 +11,8 @@ expect val Logger: PlatformLogger
 
 interface PlatformClipboard {
     fun copyText(label: String, text: String)
+    /** Texte du presse-papiers, ou null s'il n'y en a pas (ou si le système en refuse la lecture). */
+    fun readText(): String? = null
 }
 
 @Composable
@@ -30,6 +32,8 @@ expect fun isWifiConnected(): Boolean
 interface PlatformFilePicker {
     fun pickFile(onFilePicked: (String) -> Unit)
     fun pickFolder(onFolderPicked: (String) -> Unit)
+    /** Photos et vidéos (sélecteur de la galerie quand le système en a un). */
+    fun pickMedia(onPicked: (String) -> Unit) = pickFile(onPicked)
 }
 
 @Composable

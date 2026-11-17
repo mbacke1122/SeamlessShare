@@ -19,6 +19,11 @@ import kotlinx.coroutines.launch
 
 class TransferService : Service() {
 
+    companion object {
+        private const val CHANNEL_ID = "SEAMLESS_SHARE_CHANNEL"
+        private const val ACTION_CANCEL = "com.aistudio.seamlessshare.CANCEL_TRANSFER"
+    }
+
     private val binder = LocalBinder()
     private val scope = CoroutineScope(Dispatchers.IO + Job())
     private var wakeLock: PowerManager.WakeLock? = null
@@ -149,29 +154,77 @@ class TransferService : Service() {
         }
     }
 
+    /**
+     * Notification du service. Pendant un transfert : barre de progression, bouton « Annuler »
+     * et, sur Android 16 et plus, le style de progression du système (barre verte, mise en avant).
+     */
     fun updateNotification(title: String, text: String, progress: Int? = null) {
         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val builder = buildNotification(title, text)
-        if (progress != null) {
-            builder.setProgress(100, progress, false)
+        val inProgress = progress != null && progress < 100
+        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && progress != null) {
+            buildProgressStyleNotification(title, text, progress, inProgress)
         } else {
-            builder.setProgress(0, 0, false)
+            buildNotification(title, text).apply {
+                if (progress != null) setProgress(100, progress, false) else setProgress(0, 0, false)
+                setOngoing(inProgress)
+                if (inProgress) addAction(0, "Annuler", cancelIntent())
+            }.build()
         }
-        notificationManager.notify(1, builder.build())
+        notificationManager.notify(1, notification)
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.BAKLAVA)
+    private fun buildProgressStyleNotification(title: String, text: String, progress: Int, inProgress: Boolean): android.app.Notification {
+        val green = 0xFF34E39A.toInt()
+        val style = android.app.Notification.ProgressStyle()
+            .setStyledByProgress(true)
+            .setProgressSegments(listOf(android.app.Notification.ProgressStyle.Segment(100).setColor(green)))
+            .setProgress(progress.coerceIn(0, 100))
+        return android.app.Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(style)
+            .setOngoing(inProgress)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openAppIntent())
+            .apply {
+                if (inProgress) addAction(android.app.Notification.Action.Builder(null, "Annuler", cancelIntent()).build())
+            }
+            .build()
     }
 
     private fun buildNotification(title: String, text: String): NotificationCompat.Builder {
-        return NotificationCompat.Builder(this, "SEAMLESS_SHARE_CHANNEL")
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(title)
             .setContentText(text)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openAppIntent())
+    }
+
+    private fun openAppIntent(): android.app.PendingIntent = android.app.PendingIntent.getActivity(
+        this, 0,
+        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
+    private fun cancelIntent(): android.app.PendingIntent = android.app.PendingIntent.getService(
+        this, 1,
+        Intent(this, TransferService::class.java).setAction(ACTION_CANCEL),
+        android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_CANCEL) cancelActiveTransfers()
+        return START_STICKY
     }
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val serviceChannel = NotificationChannel(
-                "SEAMLESS_SHARE_CHANNEL",
+                CHANNEL_ID,
                 "Transfert Seamless Share",
                 NotificationManager.IMPORTANCE_LOW
             )

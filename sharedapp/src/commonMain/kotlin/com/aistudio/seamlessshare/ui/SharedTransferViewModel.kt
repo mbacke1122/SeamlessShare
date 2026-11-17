@@ -28,6 +28,8 @@ interface SharedTransferViewModel {
 
     fun setTheme(theme: String)
     fun toggleDiscovery()
+    /** Recherche continue tant que le radar est visible (la recherche du desktop l'est toujours). */
+    fun setContinuousDiscovery(enabled: Boolean) {}
     fun toggleWebPortal()
     fun updateDirectIp(ip: String)
     fun getWifiGatewayDevice(): DiscoveryDevice?

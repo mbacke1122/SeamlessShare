@@ -11,12 +11,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import com.aistudio.seamlessshare.ui.SeamlessShareApp
 import com.aistudio.seamlessshare.ui.theme.MyApplicationTheme
 import com.aistudio.seamlessshare.viewmodel.TransferViewModel
@@ -53,13 +49,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleConnectionLink(intent)
         setContent {
             val currentTheme by viewModel.currentTheme.collectAsState()
-            MyApplicationTheme(themeName = if (currentTheme == "Teal Breeze") "Deep Ocean" else currentTheme) {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    SeamlessShareApp(
-                        viewModel = viewModel,
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+            MyApplicationTheme(themeName = currentTheme) {
+                SeamlessShareApp(viewModel = viewModel)
             }
         }
     }

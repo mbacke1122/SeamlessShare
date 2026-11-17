@@ -68,7 +68,9 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
     private val _scannedTarget = MutableStateFlow<DiscoveryDevice?>(null)
     override val scannedTarget: StateFlow<DiscoveryDevice?> = _scannedTarget.asStateFlow()
 
-    private val _currentTheme = MutableStateFlow("Deep Ocean")
+    // Thème mémorisé entre deux lancements ; « System » suit le mode clair/sombre d'Android.
+    private val themePrefs = app.getSharedPreferences("seamless_share", Context.MODE_PRIVATE)
+    private val _currentTheme = MutableStateFlow(themePrefs.getString("theme", "System") ?: "System")
     override val currentTheme: StateFlow<String> = _currentTheme.asStateFlow()
 
     override val localDeviceName: String = discoveryManager.localDeviceName
@@ -305,19 +307,35 @@ class TransferViewModel(private val app: Application) : AndroidViewModel(app), S
         transferService?.sendClipboardText(targetIp, targetPort, text, transferCallback)
     }
 
-    override fun setTheme(theme: String) { _currentTheme.value = theme }
+    override fun setTheme(theme: String) {
+        _currentTheme.value = theme
+        themePrefs.edit().putString("theme", theme).apply()
+    }
+
+    private var discoveryTimeout: kotlinx.coroutines.Job? = null
 
     override fun toggleDiscovery() {
+        discoveryTimeout?.cancel()
         if (isDiscovering.value) {
             discoveryManager.stopDiscovery()
         } else {
             discoveryManager.startDiscovery()
-            viewModelScope.launch {
+            discoveryTimeout = viewModelScope.launch {
                 delay(30000)
                 if (isDiscovering.value) {
                     discoveryManager.stopDiscovery()
                 }
             }
+        }
+    }
+
+    /** Recherche sans limite de durée tant que l'écran Envoyer est affiché (le radar). */
+    override fun setContinuousDiscovery(enabled: Boolean) {
+        discoveryTimeout?.cancel()
+        if (enabled) {
+            if (!isDiscovering.value) discoveryManager.startDiscovery()
+        } else if (isDiscovering.value) {
+            discoveryManager.stopDiscovery()
         }
     }
 

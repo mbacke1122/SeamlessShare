@@ -46,6 +46,13 @@ kotlin {
     }
 }
 
+// Polices embarquées (composeResources/font) : classe Res dans un paquet stable.
+compose.resources {
+    publicResClass = false
+    packageOfResClass = "com.aistudio.seamlessshare.resources"
+    generateResClass = always
+}
+
 android {
     namespace = "com.aistudio.seamlessshare.shared"
     compileSdk = 36

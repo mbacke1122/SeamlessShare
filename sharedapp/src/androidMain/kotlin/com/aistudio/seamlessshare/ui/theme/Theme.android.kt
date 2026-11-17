@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -14,11 +15,10 @@ actual fun PlatformThemeSetup(colorScheme: ColorScheme) {
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = colorScheme.surface.toArgb()
-            window.navigationBarColor = colorScheme.surface.toArgb()
+            window.statusBarColor = colorScheme.background.toArgb()
+            window.navigationBarColor = colorScheme.background.toArgb()
             
-            val isDark = colorScheme.surface.toArgb() == DeepOceanSurface.toArgb() || 
-                         colorScheme.surface.toArgb() == SunsetSurface.toArgb()
+            val isDark = colorScheme.background.luminance() < 0.5f
             
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !isDark
             WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = !isDark

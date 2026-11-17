@@ -39,6 +39,13 @@ actual fun rememberPlatformClipboard(): PlatformClipboard {
             clipboard.setPrimaryClip(clip)
             Toast.makeText(context, "Copié dans le presse-papier", Toast.LENGTH_SHORT).show()
         }
+
+        override fun readText(): String? {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = clipboard.primaryClip ?: return null
+            if (clip.itemCount == 0) return null
+            return clip.getItemAt(0).coerceToText(context)?.toString()?.takeIf { it.isNotEmpty() }
+        }
     }
 }
 
@@ -110,7 +117,15 @@ actual fun rememberPlatformFilePicker(): PlatformFilePicker {
         }
     }
 
-    return androidx.compose.runtime.remember(fileLauncher, folderLauncher) {
+    var pickMediaCallback by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<((String) -> Unit)?>(null) }
+    // Sélecteur de photos du système : pas d'autorisation à demander, et l'utilisateur ne voit que sa galerie.
+    val mediaLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) pickMediaCallback?.invoke(uri.toString())
+    }
+
+    return androidx.compose.runtime.remember(fileLauncher, folderLauncher, mediaLauncher) {
         object : PlatformFilePicker {
             override fun pickFile(onFilePicked: (String) -> Unit) {
                 pickFileCallback = onFilePicked
@@ -120,6 +135,13 @@ actual fun rememberPlatformFilePicker(): PlatformFilePicker {
             override fun pickFolder(onFolderPicked: (String) -> Unit) {
                 pickFolderCallback = onFolderPicked
                 folderLauncher.launch(null)
+            }
+
+            override fun pickMedia(onPicked: (String) -> Unit) {
+                pickMediaCallback = onPicked
+                mediaLauncher.launch(
+                    androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                )
             }
         }
     }
