@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "id": "H-001",
+      "case": "IN-02",
+      "severity": "info",
+      "basis": "seen",
+      "title": "L'anneau de focus est rogné en bord de liste et dans la barre latérale (le focus reste visible)",
+      "where": [
+        "desktop · barre latérale, première et dernière ligne d'appareil, lignes du dialogue Thème"
+      ],
+      "measured": null,
+      "expected": "un anneau entier ; WCAG 2.4.7 reste respecté (haut et bas de l'anneau à 7,61:1)",
+      "evidence": [
+        "verifier-apres/focus/crop-nav-envoyer-dark.png",
+        "verifier-apres/focus/crop-device1-dark.png"
+      ],
+      "fix": "ajouter 4 à 6 dp de marge intérieure aux listes (contentPadding) et à la barre latérale",
+      "standard": null,
+      "status": "confirmed",
+      "at": "2026-11-17T19:08:12"
+    },
+    {
+      "id": "H-002",
+      "case": "ST-16",
+      "severity": "info",
+      "basis": "inferred",
+      "title": "Message du scanner de QR code traduit dans le code, mais pas revu sur l'appareil",
+      "where": [
+        "mobile · premier scan"
+      ],
+      "measured": null,
+      "expected": "le message en français s'affiche quand le module de Google n'est pas encore installé",
+      "evidence": [],
+      "fix": "à vérifier sur un téléphone où le lecteur n'a jamais servi",
+      "standard": null,
+      "status": "unverified",
+      "at": "2026-11-17T19:08:12"
+    }
+  ]
+}

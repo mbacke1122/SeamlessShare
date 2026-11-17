@@ -1,0 +1,194 @@
+{
+ "made": "2026-11-17T18:00:04",
+ "system": null,
+ "probes": 59,
+ "inputs": [
+  "sonde native Compose desktop (arbre sémantique + pixels)",
+  "sonde Android (uiautomator + pixels)",
+  "vérificateur indépendant (agent neuf) : opendesigner/review/verifier/"
+ ],
+ "findings": [
+  {
+   "id": "M-MS04-0001",
+   "case": "MS-04",
+   "severity": "error",
+   "basis": "measured",
+   "title": "Libellés blancs sur les boutons bleus du thème sombre : contraste 3,68:1",
+   "where": [
+    "desktop · Envoyer, Portail web · 820/1040/1440 · sombre (Deep Ocean)",
+    "mobile · Envoyer · 411 dp · sombre",
+    "desktop · dialogue « Demande de transfert » (Accepter) · sombre"
+   ],
+   "measured": "#FFFFFF sur #3B82F6 = 3,68:1 (texte 14 sp, graisse 500) : « Choisir des fichiers… », « Ajouter des fichiers… », « Ouvrir le portail », « Rechercher des appareils », « Accepter » ; aussi « Le code correspond » dans le dialogue de code sombre (3,68:1, confirmé par le vérificateur)",
+   "expected": "4,5:1 minimum pour un texte de 14 sp (WCAG 1.4.3)",
+   "evidence": [
+    "probes/desktop-envoyer-1040x700-dark.json",
+    "shots/desktop-envoyer-1040x700-dark.png",
+    "probes/mobile-envoyer-411x914-dark.json",
+    "shots/mobile-envoyer-411x914-dark.png",
+    "verifier/v-confirmation-code-820x560-dark.json"
+   ],
+   "fix": "Theme.kt, DeepOceanColorScheme : texte foncé sur le bleu (onPrimary = #0F172A : 4,85:1 sur #3B82F6, 7,02:1 sur #60A5FA), ou un bleu plus foncé pour primary (#2563EB : 5,17:1 avec le blanc, comme le thème clair)",
+   "standard": "WCAG 1.4.3",
+   "status": "confirmed",
+   "decided": "rule"
+  },
+  {
+   "id": "M-MS04-0002",
+   "case": "MS-04",
+   "severity": "error",
+   "basis": "measured",
+   "title": "Texte bleu sur les surfaces sombres des cartes et dialogues : contraste de 3,03 à 3,98:1",
+   "where": [
+    "mobile · Envoyer, Recevoir · 411 dp · sombre (boutons « Scanner un QR code », « Copier l'adresse »)",
+    "mobile · dialogues « Adresse IP » et « Thème » · sombre (Annuler, Fermer)",
+    "desktop · dialogue « Demande de transfert » · sombre (Refuser)",
+    "desktop · dialogues « Adresse IP » et « Thème » · sombre (Annuler, Fermer : 3,03:1)",
+    "desktop · dialogue « Vérifiez le code » · sombre (Annuler : 3,42:1)"
+   ],
+   "measured": "#3B82F6 sur #1E293B = 3,98:1 ; sur #263449 = 3,42:1 ; sur #2E3C52 = 3,03:1",
+   "expected": "4,5:1 minimum (WCAG 1.4.3). Le même bleu passe sur le fond le plus sombre (#0B1222 : 5,08:1)",
+   "evidence": [
+    "probes/mobile-envoyer-411x914-dark.json",
+    "probes/etat-mobile-saisie-ip-dark.json",
+    "probes/etat-demande-entrante-820x560-dark.json",
+    "shots/etat-demande-entrante-820x560-dark.png",
+    "verifier/v-theme-dialog-1040x700-dark.json",
+    "verifier/v-saisie-ip-1040x700-dark.json"
+   ],
+   "fix": "Theme.kt, DeepOceanColorScheme : un primary plus clair, #93C5FD, passe sur toutes ces surfaces (6,18:1 sur #2E3C52, 6,97:1 sur #263449, 8,11:1 sur #1E293B) avec onPrimary = #0F172A (9,9:1) ; #60A5FA ne suffit pas sur #2E3C52 (4,38:1)",
+   "standard": "WCAG 1.4.3",
+   "status": "confirmed",
+   "decided": "rule"
+  },
+  {
+   "id": "M-MS04-0003",
+   "case": "MS-04",
+   "severity": "error",
+   "basis": "measured",
+   "title": "Boutons bleus des dialogues du thème clair : contraste de 4,19 à 4,39:1",
+   "where": [
+    "desktop · dialogue « Vérifiez le code » · clair (Annuler : 4,39:1)",
+    "desktop · dialogue « Demande de transfert » · clair (Refuser : 4,39:1)",
+    "desktop · dialogues « Adresse IP » et « Thème » · clair (Annuler, Fermer : 4,19:1)"
+   ],
+   "measured": "#2563EB sur #E8EDF3 = 4,39:1 ; sur #E2E8F0 = 4,19:1 (14 sp, graisse 500)",
+   "expected": "4,5:1 minimum, sans arrondi (WCAG 1.4.3)",
+   "evidence": [
+    "probes/etat-confirmation-code-820x560-light.json",
+    "shots/etat-confirmation-code-820x560-light.png",
+    "verifier/v-demande-entrante-820x560-light.json",
+    "verifier/v-saisie-ip-1040x700-light.json",
+    "verifier/v-theme-dialog-1040x700-light.json"
+   ],
+   "fix": "Fond des dialogues en surfaceContainerLowest (#FFFFFF : 5,17:1), ou primary #1D4ED8 dans PureSnowColorScheme (5,69:1 sur #E8EDF3)",
+   "standard": "WCAG 1.4.3",
+   "status": "confirmed",
+   "decided": "rule"
+  },
+  {
+   "id": "M-IN03-0004",
+   "case": "IN-03",
+   "severity": "error",
+   "basis": "measured",
+   "title": "L'interrupteur du portail web n'a pas de nom pour les lecteurs d'écran",
+   "where": [
+    "desktop · Portail web · toutes tailles et thèmes",
+    "mobile · Recevoir (carte Portail web) · 411 dp"
+   ],
+   "measured": "contrôle de rôle Switch sans texte ni description (desktop) ; android.view.View cochable sans libellé (mobile)",
+   "expected": "chaque contrôle annoncé avec un nom, par exemple « Portail web, désactivé » (WCAG 4.1.2)",
+   "evidence": [
+    "probes/desktop-portail-1040x700-dark.json",
+    "probes/etat-mobile-portail-ouvert-light.json"
+   ],
+   "fix": "SeamlessShareApp.kt et DesktopMainScreen.kt : rendre toute la ligne commutable (Modifier.toggleable avec role = Role.Switch, le Switch avec onCheckedChange = null), ou Modifier.semantics { contentDescription = \"Portail web\" } sur le Switch",
+   "standard": "WCAG 4.1.2",
+   "status": "confirmed",
+   "decided": "rule"
+  },
+  {
+   "id": "M-ST12-0005",
+   "case": "ST-12",
+   "severity": "error",
+   "basis": "measured",
+   "title": "Bouton « Copier l'adresse » réduit à 0 × 0 avec le texte à 200 %",
+   "where": [
+    "desktop · Portail web (ouvert) · 1040x700 · sombre · texte 200 %",
+    "desktop · Portail web (ouvert) · 1440x900 · sombre · texte 200 % (vérificateur)"
+   ],
+   "measured": "boîte du bouton 0 × 0 dp : l'adresse occupe toute la largeur de la carte (300 dp)",
+   "expected": "le contrôle reste visible et utilisable avec un texte agrandi à 200 % (WCAG 1.4.4)",
+   "evidence": [
+    "probes/stress-texte200-desktop-portail-1040x700-dark.json",
+    "shots/stress-texte200-desktop-portail-1040x700-dark.png",
+    "verifier/v-portail-ouvert-texte200-1440x900-dark.json"
+   ],
+   "fix": "DesktopMainScreen.kt, PortalAccessCard : passer l'adresse à la ligne (Column, ou weight(1f, fill = false) sur le texte) pour que le bouton garde sa taille",
+   "standard": "WCAG 1.4.4",
+   "status": "confirmed",
+   "decided": "rule"
+  },
+  {
+   "id": "M-MS02-0006",
+   "case": "MS-02",
+   "severity": "info",
+   "basis": "measured",
+   "title": "Quatre graisses de police utilisées (400, 500, 600, 700)",
+   "where": [
+    "desktop · tous les écrans"
+   ],
+   "measured": "400 : 191 textes, 500 : 333, 600 : 100, 700 : 6 ; 7 tailles (12, 14, 16, 22, 24, 28, 36 sp)",
+   "expected": "trois graisses au plus, sans deux graisses voisines (500 et 600) : une pratique, pas une règle",
+   "evidence": [
+    "probes/"
+   ],
+   "fix": "garder 400 / 600 / 700 et ramener les 500 (boutons, noms) à 600 ou 400",
+   "standard": null,
+   "status": "confirmed",
+   "decided": "judgment"
+  },
+  {
+   "id": "M-MS04-0007",
+   "case": "MS-04",
+   "severity": "error",
+   "basis": "measured",
+   "title": "Thème « Warm Amber » (Android) : le texte ambre est illisible, contraste de 1,53 à 1,79:1",
+   "where": [
+    "mobile · Envoyer, Recevoir, dialogue Thème · 411 dp · Warm Amber"
+   ],
+   "measured": "#FFB300 sur #FFFFFF = 1,79:1 (Copier l'adresse, Scanner un QR code) ; sur #FFF8E1 = 1,69:1 (Adresse IP) ; Fermer 1,53:1 sur #FFEBBD",
+   "expected": "4,5:1 minimum (WCAG 1.4.3)",
+   "evidence": [
+    "verifier/mobile/verif-amber-recevoir.json",
+    "verifier/mobile/verif-amber-envoyer.json",
+    "verifier/mobile/verif-amber-theme-dialog.json",
+    "verifier/mobile/verif-amber-envoyer.png"
+   ],
+   "fix": "Theme.kt, AmberColorScheme : garder l'ambre pour les fonds (le texte #3E2723 y fait 7,7:1) et un ambre foncé pour le texte et les bordures, ou retirer ce thème",
+   "standard": "WCAG 1.4.3",
+   "status": "confirmed",
+   "decided": "rule"
+  },
+  {
+   "id": "M-MS04-0008",
+   "case": "MS-04",
+   "severity": "error",
+   "basis": "measured",
+   "title": "Thème « Sunset Glow » (Android) : orange sous le seuil, en bouton comme en texte",
+   "where": [
+    "mobile · Envoyer, Recevoir · 411 dp · Sunset Glow"
+   ],
+   "measured": "blanc sur #F4511E = 3,48:1 (Rechercher des appareils) ; #F4511E sur #2D2F31 = 3,87:1 (Scanner un QR code, Copier l'adresse) ; calculé, non capturé : 2,81:1 sur le fond des dialogues #424446",
+   "expected": "4,5:1 minimum (WCAG 1.4.3)",
+   "evidence": [
+    "verifier/mobile/verif-sunset-envoyer.json",
+    "verifier/mobile/verif-sunset-recevoir.json"
+   ],
+   "fix": "Theme.kt, SunsetColorScheme : texte foncé sur l'orange, et un orange plus clair pour le texte sur fond sombre",
+   "standard": "WCAG 1.4.3",
+   "status": "confirmed",
+   "decided": "rule"
+  }
+ ]
+}

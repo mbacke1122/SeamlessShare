@@ -1,0 +1,264 @@
+package com.aistudio.seamlessshare
+
+// FICHIER TEMPORAIRE : sonde de revue de design (captures + mesures de l'arbre d'accessibilité). À supprimer.
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.*
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import com.aistudio.seamlessshare.network.DiscoveryDevice
+import com.aistudio.seamlessshare.ui.desktop.DesktopMainScreen
+import com.aistudio.seamlessshare.ui.desktop.DesktopTab
+import com.aistudio.seamlessshare.ui.desktop.DesktopUiState
+import com.aistudio.seamlessshare.ui.theme.MyApplicationTheme
+import com.aistudio.seamlessshare.viewmodel.DesktopTransferViewModel
+import org.jetbrains.skia.EncodedImageFormat
+import java.awt.image.BufferedImage
+import java.io.File
+import java.nio.file.Files
+import javax.imageio.ImageIO
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.test.Test
+
+@OptIn(ExperimentalTestApi::class)
+class DesignReviewProbe {
+    private val root = File("../opendesigner/review").canonicalFile
+    private val shots = File(root, "shots").apply { mkdirs() }
+    private val probes = File(root, "probes").apply { mkdirs() }
+    private val focusDir = File(root, "focus").apply { mkdirs() }
+    private val scale = 1.25f
+
+    // ------------------------------------------------------------------ JSON minimal
+    private fun q(s: String?) = if (s == null) "null" else "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "") + "\""
+
+    // ------------------------------------------------------------------ Contraste mesuré dans les pixels
+    private fun lum(rgb: Int): Double {
+        fun ch(c: Int): Double { val v = c / 255.0; return if (v <= 0.03928) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4) }
+        return 0.2126 * ch((rgb shr 16) and 255) + 0.7152 * ch((rgb shr 8) and 255) + 0.0722 * ch(rgb and 255)
+    }
+    private fun ratio(a: Int, b: Int): Double { val la = lum(a); val lb = lum(b); return (max(la, lb) + 0.05) / (min(la, lb) + 0.05) }
+
+    /** Fond = couleur la plus fréquente de la zone ; texte = pixel le plus contrasté par rapport au fond. */
+    private fun textContrast(img: BufferedImage, r: Rect): Triple<Double, Int, Int>? {
+        val x0 = r.left.toInt().coerceIn(0, img.width - 1); val x1 = r.right.toInt().coerceIn(0, img.width)
+        val y0 = r.top.toInt().coerceIn(0, img.height - 1); val y1 = r.bottom.toInt().coerceIn(0, img.height)
+        if (x1 - x0 < 2 || y1 - y0 < 2) return null
+        val counts = HashMap<Int, Int>()
+        for (y in y0 until y1) for (x in x0 until x1) { val c = img.getRGB(x, y) and 0xFFFFFF; counts[c] = (counts[c] ?: 0) + 1 }
+        val bg = counts.maxBy { it.value }.key
+        var best = bg; var bestRatio = 1.0
+        // Les pixels anticrénelés sont mélangés au fond : on retient la couleur la plus contrastée présente
+        // sur au moins 3 pixels (le cœur des lettres).
+        for ((c, n) in counts) if (n >= 3) { val rr = ratio(c, bg); if (rr > bestRatio) { bestRatio = rr; best = c } }
+        return Triple(bestRatio, best, bg)
+    }
+
+    // ------------------------------------------------------------------ Rendu
+    private fun render(name: String, w: Int, h: Int, fontScale: Float, content: @Composable () -> Unit): BufferedImage {
+        val scene = ImageComposeScene((w * scale).toInt(), (h * scale).toInt(), Density(scale, fontScale), content = content)
+        scene.render(0); scene.render(500_000_000)
+        val bytes = scene.render(1_500_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes
+        scene.close()
+        val f = File(shots, "$name.png").apply { writeBytes(bytes) }
+        return ImageIO.read(f)
+    }
+
+    private fun SemanticsNode.all(): List<SemanticsNode> = listOf(this) + children.flatMap { it.all() }
+
+    private fun nodeLabel(n: SemanticsNode): String? {
+        val t = n.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
+        val d = n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")
+        return listOfNotNull(t, d).joinToString(" | ").ifEmpty { null }
+    }
+
+    /** Mesure une cellule : textes (taille, graisse, lignes, débordement, contraste) et contrôles (taille, nom). */
+    private fun probe(name: String, w: Int, h: Int, fontScale: Float, img: BufferedImage, content: @Composable () -> Unit) {
+        val sb = StringBuilder()
+        runDesktopComposeUiTest((w * scale).toInt(), (h * scale).toInt()) {
+            setContent { CompositionLocalProvider(LocalDensity provides Density(scale, fontScale)) { content() } }
+            waitForIdle()
+            mainClock.advanceTimeBy(1500)
+            val texts = mutableListOf<String>()
+            onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().flatMap { it.all() }.forEach { n ->
+                val list = mutableListOf<TextLayoutResult>()
+                val get = n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action ?: return@forEach
+                if (get(list) != true || list.isEmpty()) return@forEach
+                val t = list.first()
+                val b = n.boundsInWindow
+                val c = textContrast(img, b)
+                val style = t.layoutInput.style
+                texts += "{\"text\":${q(t.layoutInput.text.text.take(120))},\"sp\":${style.fontSize.value},\"weight\":${(style.fontWeight ?: FontWeight.Normal).weight}," +
+                    "\"lines\":${t.lineCount},\"overflow\":${t.hasVisualOverflow},\"ellipsis\":${t.lineCount > 0 && t.isLineEllipsized(t.lineCount - 1)}," +
+                    "\"x\":${b.left / scale},\"y\":${b.top / scale},\"w\":${b.width / scale},\"h\":${b.height / scale}," +
+                    "\"contrast\":${c?.first?.let { "%.2f".format(java.util.Locale.ROOT, it) } ?: "null"},\"fg\":${q(c?.second?.let { "#%06X".format(it) })},\"bg\":${q(c?.third?.let { "#%06X".format(it) })}}"
+            }
+            val controls = mutableListOf<String>()
+            onAllNodes(hasClickAction()).fetchSemanticsNodes().forEach { n ->
+                val b = n.boundsInWindow
+                val role = n.config.getOrNull(SemanticsProperties.Role)?.toString()
+                controls += "{\"name\":${q(nodeLabel(n))},\"role\":${q(role)},\"x\":${b.left / scale},\"y\":${b.top / scale},\"w\":${b.width / scale},\"h\":${b.height / scale},\"uw\":${n.size.width / scale},\"uh\":${n.size.height / scale}}"
+            }
+            sb.append("{\"cell\":${q(name)},\"window\":\"${w}x$h\",\"fontScale\":$fontScale,\"shot\":${q("shots/$name.png")},")
+            sb.append("\"texts\":[${texts.joinToString(",")}],\"controls\":[${controls.joinToString(",")}]}")
+        }
+        File(probes, "$name.json").writeText(sb.toString())
+    }
+
+    private fun cell(name: String, w: Int, h: Int, fontScale: Float = 1f, theme: String, ui: DesktopUiState) {
+        val content: @Composable () -> Unit = { MyApplicationTheme(themeName = theme) { DesktopMainScreen(ui) } }
+        val img = render(name, w, h, fontScale, content)
+        probe(name, w, h, fontScale, img, content)
+        println("cellule: $name")
+    }
+
+    /** Parcours au clavier : Tab jusqu'à 30 fois, on note qui a le focus et si l'écran change autour de lui. */
+    private fun focusWalk(name: String, theme: String, ui: DesktopUiState) {
+        val w = 1040; val h = 700
+        val lines = mutableListOf<String>()
+        runDesktopComposeUiTest((w * scale).toInt(), (h * scale).toInt()) {
+            setContent { CompositionLocalProvider(LocalDensity provides Density(scale, 1f)) { MyApplicationTheme(themeName = theme) { DesktopMainScreen(ui) } } }
+            waitForIdle()
+            val rootNode = onAllNodes(isRoot())[0]
+            var before = rootNode.captureToImage().toAwtImage()
+            repeat(30) { step ->
+                rootNode.performKeyInput { pressKey(Key.Tab) }
+                waitForIdle(); mainClock.advanceTimeBy(300)
+                val after = rootNode.captureToImage().toAwtImage()
+                val focused = onAllNodes(isFocused()).fetchSemanticsNodes().firstOrNull()
+                if (focused == null) {
+                    lines += "{\"step\":$step,\"focused\":null}"
+                } else {
+                    val b = focused.boundsInWindow
+                    val pad = 6 * scale
+                    var changed = 0; var total = 0; var maxRatio = 1.0
+                    for (y in (b.top - pad).toInt().coerceAtLeast(0) until (b.bottom + pad).toInt().coerceAtMost(after.height))
+                        for (x in (b.left - pad).toInt().coerceAtLeast(0) until (b.right + pad).toInt().coerceAtMost(after.width)) {
+                            total++
+                            val p = before.getRGB(x, y); val n = after.getRGB(x, y)
+                            if (abs(((p shr 16) and 255) - ((n shr 16) and 255)) + abs(((p shr 8) and 255) - ((n shr 8) and 255)) + abs((p and 255) - (n and 255)) > 30) changed++
+                            val rr = ratio(p and 0xFFFFFF, n and 0xFFFFFF); if (rr > maxRatio) maxRatio = rr
+                        }
+                    lines += "{\"step\":$step,\"focused\":${q(nodeLabel(focused) ?: focused.config.getOrNull(SemanticsProperties.Role)?.toString() ?: "(sans nom)")},\"x\":${b.left / scale},\"y\":${b.top / scale},\"w\":${b.width / scale},\"h\":${b.height / scale},\"changedPixels\":$changed,\"area\":$total,\"maxRatio\":${"%.2f".format(java.util.Locale.ROOT, maxRatio)}}"
+                    if (step < 6) ImageIO.write(after, "png", File(focusDir, "$name-tab$step.png"))
+                }
+                before = after
+            }
+        }
+        File(focusDir, "$name.json").writeText("{\"cell\":${q(name)},\"stops\":[${lines.joinToString(",")}]}")
+        println("focus: $name")
+    }
+
+    private fun waitFor(timeoutMs: Long = 20_000, c: () -> Boolean): Boolean {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (!c()) { if (System.currentTimeMillis() > end) return false; Thread.sleep(50) }
+        return true
+    }
+
+    @Test
+    fun desktopReview() {
+        if (System.getenv("DESIGN_REVIEW") == null) return
+        val home = Files.createTempDirectory("review_home").toFile()
+        System.setProperty("user.home", home.absolutePath)
+        val dl = File(home, "Downloads/SeamlessShare").apply { mkdirs() }
+        File(dl, "Rapport_annuel_2026_version_finale_corrigee_relue_par_la_direction_v3.pdf").writeBytes(ByteArray(4_812_000))
+        File(dl, "IMG_20261114_183022.jpg").writeBytes(ByteArray(3_204_000))
+        File(dl, "notes.txt").writeText("x")
+
+        val vm = DesktopTransferViewModel()
+        val other = DesktopTransferViewModel()
+        waitFor { vm.activeServerPort.value > 0 && other.activeServerPort.value > 0 }
+        waitFor(10_000) { vm.discoveredDevices.value.isNotEmpty() }
+        Thread.sleep(600)
+
+        val themes = mapOf("dark" to "Deep Ocean", "light" to "Pure Snow")
+        val sizes = listOf(820 to 560, 1040 to 700, 1440 to 900)
+        val tabs = mapOf(
+            "desktop-envoyer" to DesktopTab.SEND, "desktop-recevoir" to DesktopTab.RECEIVE,
+            "desktop-portail" to DesktopTab.PORTAL, "desktop-historique" to DesktopTab.HISTORY
+        )
+
+        // 1. Chaque écran, à chaque taille, dans chaque thème (état par défaut).
+        for ((tKey, theme) in themes) for ((w, h) in sizes) for ((route, tab) in tabs) {
+            cell("$route-${w}x$h-$tKey", w, h, theme = theme, ui = DesktopUiState(vm).apply { this.tab = tab })
+        }
+
+        // 2. États : appareil choisi, fichier en attente, avertissement, nom très long.
+        val device = vm.discoveredDevices.value.firstOrNull()
+        cell("etat-envoyer-appareil-choisi-1040x700-dark", 1040, 700, theme = "Deep Ocean",
+            ui = DesktopUiState(vm).apply { device?.let { selectDevice(it) } })
+        cell("etat-envoyer-en-attente-1040x700-dark", 1040, 700, theme = "Deep Ocean",
+            ui = DesktopUiState(vm).apply { pendingPaths = listOf("a", "b", "c") })
+        cell("etat-envoyer-avertissement-nom-long-820x560-light", 820, 560, theme = "Pure Snow",
+            ui = DesktopUiState(vm).apply {
+                selectDevice(DiscoveryDevice("Ordinateur-de-la-salle-de-reunion-principale-batiment-B-etage-3", "192.168.1.77", 50000))
+                notice = "Un transfert est déjà en cours. Attendez sa fin ou annulez-le."
+            })
+
+        // 3. Portail ouvert avec fichiers partagés (dont un nom long).
+        listOf("Compte-rendu de la réunion du comité de direction du 14 novembre 2026 - version annotée.pdf" to 812_000L, "photos.zip" to 48_000_000L)
+            .forEach { (n, s) -> java.io.RandomAccessFile(File(home, n), "rw").use { it.setLength(s) } }
+        vm.addSharedFiles(home.listFiles()!!.filter { it.isFile }.map { it.absolutePath })
+        vm.toggleWebPortal()
+        for ((tKey, theme) in themes) for ((w, h) in listOf(820 to 560, 1440 to 900)) {
+            cell("etat-portail-ouvert-${w}x$h-$tKey", w, h, theme = theme, ui = DesktopUiState(vm).apply { tab = DesktopTab.PORTAL })
+        }
+
+        // 4. Texte agrandi à 200 % (réglage d'accessibilité), fenêtre par défaut.
+        for ((route, tab) in tabs) {
+            cell("stress-texte200-$route-1040x700-dark", 1040, 700, fontScale = 2f, theme = "Deep Ocean", ui = DesktopUiState(vm).apply { this.tab = tab })
+        }
+
+        // 5. Parcours au clavier (sombre et clair).
+        for ((route, tab) in tabs) focusWalk("$route-1040x700-dark", "Deep Ocean", DesktopUiState(vm).apply { this.tab = tab })
+        for ((route, tab) in tabs) focusWalk("$route-1040x700-light", "Pure Snow", DesktopUiState(vm).apply { this.tab = tab })
+
+        // 5 bis. Cellules ajoutées par le vérificateur : fenêtre minimale + texte 200 %, dialogue Thème.
+        for ((route, tab) in tabs) {
+            cell("stress-texte200-$route-820x560-dark", 820, 560, fontScale = 2f, theme = "Deep Ocean", ui = DesktopUiState(vm).apply { this.tab = tab })
+        }
+        cell("stress-texte200-dialogue-theme-820x560-dark", 820, 560, fontScale = 2f, theme = "Deep Ocean", ui = DesktopUiState(vm).apply { showThemeDialog = true })
+        cell("etat-dialogue-theme-1040x700-light", 1040, 700, theme = "Pure Snow", ui = DesktopUiState(vm).apply { showThemeDialog = true })
+        cell("etat-dialogue-ip-1040x700-dark", 1040, 700, theme = "Deep Ocean", ui = DesktopUiState(vm).apply { showManualDialog = true })
+
+        // 6. Transfert réel : demande entrante, progression, refus côté émetteur.
+        val big = File(home, "video_vacances_ete_2026_montage_final.mp4"); java.io.RandomAccessFile(big, "rw").use { it.setLength(900L * 1024 * 1024) }
+        other.sendFile("127.0.0.1", vm.activeServerPort.value, big.absolutePath)
+        waitFor { vm.activeTransfer.value.status == "AWAITING_APPROVAL" && other.activeTransfer.value.status == "AWAITING_CODE_CONFIRMATION" }
+        cell("etat-demande-entrante-820x560-dark", 820, 560, theme = "Deep Ocean", ui = DesktopUiState(vm))
+        cell("etat-demande-entrante-820x560-light", 820, 560, theme = "Pure Snow", ui = DesktopUiState(vm))
+        cell("etat-confirmation-code-820x560-dark", 820, 560, theme = "Deep Ocean", ui = DesktopUiState(other))
+        cell("etat-confirmation-code-820x560-light", 820, 560, theme = "Pure Snow", ui = DesktopUiState(other))
+        vm.approveIncomingTransfer(); other.confirmOutgoingCode()
+        waitFor { vm.activeTransfer.value.bytesTransferred > 50_000_000 }
+        cell("etat-transfert-en-cours-820x560-dark", 820, 560, theme = "Deep Ocean", ui = DesktopUiState(vm).apply { tab = DesktopTab.RECEIVE })
+        cell("etat-transfert-en-cours-820x560-light", 820, 560, theme = "Pure Snow", ui = DesktopUiState(other))
+        waitFor(60_000) { vm.activeTransfer.value.status == "COMPLETED" }
+        cell("stress-texte200-etat-termine-820x560-dark", 820, 560, fontScale = 2f, theme = "Deep Ocean", ui = DesktopUiState(vm).apply { tab = DesktopTab.RECEIVE })
+        cell("stress-texte200-etat-envoi-en-cours-820x560-light", 820, 560, fontScale = 2f, theme = "Pure Snow", ui = DesktopUiState(other))
+        vm.updateDirectIp("1.2")
+        cell("etat-dialogue-ip-erreur-1040x700-dark", 1040, 700, theme = "Deep Ocean", ui = DesktopUiState(vm).apply { showManualDialog = true })
+        cell("etat-dialogue-ip-erreur-1040x700-light", 1040, 700, theme = "Pure Snow", ui = DesktopUiState(vm).apply { showManualDialog = true })
+
+        other.sendFile("127.0.0.1", vm.activeServerPort.value, File(dl, "notes.txt").absolutePath)
+        waitFor { vm.activeTransfer.value.status == "AWAITING_APPROVAL" }
+        vm.rejectIncomingTransfer()
+        waitFor { other.activeTransfer.value.status == "FAILED" }
+        cell("etat-echec-820x560-dark", 820, 560, theme = "Deep Ocean", ui = DesktopUiState(other))
+
+        vm.close(); other.close()
+    }
+}

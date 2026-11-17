@@ -1,0 +1,1055 @@
+{
+  "cells": {
+    "/desktop-envoyer|411x844|dark": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "la fenêtre desktop ne descend pas sous 820 px de large",
+      "at": "2026-11-17T18:01:18"
+    },
+    "/desktop-envoyer|411x844|light": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "la fenêtre desktop ne descend pas sous 820 px de large",
+      "at": "2026-11-17T18:01:18"
+    },
+    "/desktop-envoyer|820x900|dark": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-envoyer-820x560-dark.json",
+        "shots/desktop-envoyer-820x560-dark.png"
+      ],
+      "why": "fenêtre réelle 820x560 (taille minimale de l'app)",
+      "at": "2026-11-17T18:01:18"
+    },
+    "/desktop-envoyer|820x900|light": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-envoyer-820x560-light.json",
+        "shots/desktop-envoyer-820x560-light.png"
+      ],
+      "why": "fenêtre réelle 820x560 (taille minimale de l'app)",
+      "at": "2026-11-17T18:01:18"
+    },
+    "/desktop-envoyer|1040x900|dark": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-envoyer-1040x700-dark.json",
+        "shots/desktop-envoyer-1040x700-dark.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:19"
+    },
+    "/desktop-envoyer|1040x900|light": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-envoyer-1040x700-light.json",
+        "shots/desktop-envoyer-1040x700-light.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:19"
+    },
+    "/desktop-envoyer|1440x900|dark": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-envoyer-1440x900-dark.json",
+        "shots/desktop-envoyer-1440x900-dark.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:19"
+    },
+    "/desktop-envoyer|1440x900|light": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-envoyer-1440x900-light.json",
+        "shots/desktop-envoyer-1440x900-light.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:19"
+    },
+    "/desktop-recevoir|411x844|dark": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "la fenêtre desktop ne descend pas sous 820 px de large",
+      "at": "2026-11-17T18:01:19"
+    },
+    "/desktop-recevoir|411x844|light": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "la fenêtre desktop ne descend pas sous 820 px de large",
+      "at": "2026-11-17T18:01:20"
+    },
+    "/desktop-recevoir|820x900|dark": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-recevoir-820x560-dark.json",
+        "shots/desktop-recevoir-820x560-dark.png"
+      ],
+      "why": "fenêtre réelle 820x560 (taille minimale de l'app)",
+      "at": "2026-11-17T18:01:20"
+    },
+    "/desktop-recevoir|820x900|light": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-recevoir-820x560-light.json",
+        "shots/desktop-recevoir-820x560-light.png"
+      ],
+      "why": "fenêtre réelle 820x560 (taille minimale de l'app)",
+      "at": "2026-11-17T18:01:20"
+    },
+    "/desktop-recevoir|1040x900|dark": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-recevoir-1040x700-dark.json",
+        "shots/desktop-recevoir-1040x700-dark.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:20"
+    },
+    "/desktop-recevoir|1040x900|light": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-recevoir-1040x700-light.json",
+        "shots/desktop-recevoir-1040x700-light.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:20"
+    },
+    "/desktop-recevoir|1440x900|dark": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-recevoir-1440x900-dark.json",
+        "shots/desktop-recevoir-1440x900-dark.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:21"
+    },
+    "/desktop-recevoir|1440x900|light": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-recevoir-1440x900-light.json",
+        "shots/desktop-recevoir-1440x900-light.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:21"
+    },
+    "/desktop-portail|411x844|dark": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "la fenêtre desktop ne descend pas sous 820 px de large",
+      "at": "2026-11-17T18:01:21"
+    },
+    "/desktop-portail|411x844|light": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "la fenêtre desktop ne descend pas sous 820 px de large",
+      "at": "2026-11-17T18:01:21"
+    },
+    "/desktop-portail|820x900|dark": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-portail-820x560-dark.json",
+        "shots/desktop-portail-820x560-dark.png"
+      ],
+      "why": "fenêtre réelle 820x560 (taille minimale de l'app)",
+      "at": "2026-11-17T18:01:22"
+    },
+    "/desktop-portail|820x900|light": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-portail-820x560-light.json",
+        "shots/desktop-portail-820x560-light.png"
+      ],
+      "why": "fenêtre réelle 820x560 (taille minimale de l'app)",
+      "at": "2026-11-17T18:01:22"
+    },
+    "/desktop-portail|1040x900|dark": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-portail-1040x700-dark.json",
+        "shots/desktop-portail-1040x700-dark.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:22"
+    },
+    "/desktop-portail|1040x900|light": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-portail-1040x700-light.json",
+        "shots/desktop-portail-1040x700-light.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:22"
+    },
+    "/desktop-portail|1440x900|dark": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-portail-1440x900-dark.json",
+        "shots/desktop-portail-1440x900-dark.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:22"
+    },
+    "/desktop-portail|1440x900|light": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-portail-1440x900-light.json",
+        "shots/desktop-portail-1440x900-light.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:23"
+    },
+    "/desktop-historique|411x844|dark": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "la fenêtre desktop ne descend pas sous 820 px de large",
+      "at": "2026-11-17T18:01:23"
+    },
+    "/desktop-historique|411x844|light": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "la fenêtre desktop ne descend pas sous 820 px de large",
+      "at": "2026-11-17T18:01:23"
+    },
+    "/desktop-historique|820x900|dark": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-historique-820x560-dark.json",
+        "shots/desktop-historique-820x560-dark.png"
+      ],
+      "why": "fenêtre réelle 820x560 (taille minimale de l'app)",
+      "at": "2026-11-17T18:01:23"
+    },
+    "/desktop-historique|820x900|light": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-historique-820x560-light.json",
+        "shots/desktop-historique-820x560-light.png"
+      ],
+      "why": "fenêtre réelle 820x560 (taille minimale de l'app)",
+      "at": "2026-11-17T18:01:24"
+    },
+    "/desktop-historique|1040x900|dark": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-historique-1040x700-dark.json",
+        "shots/desktop-historique-1040x700-dark.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:24"
+    },
+    "/desktop-historique|1040x900|light": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-historique-1040x700-light.json",
+        "shots/desktop-historique-1040x700-light.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:24"
+    },
+    "/desktop-historique|1440x900|dark": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-historique-1440x900-dark.json",
+        "shots/desktop-historique-1440x900-dark.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:24"
+    },
+    "/desktop-historique|1440x900|light": {
+      "status": "done",
+      "evidence": [
+        "probes/desktop-historique-1440x900-light.json",
+        "shots/desktop-historique-1440x900-light.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:24"
+    },
+    "/mobile-envoyer|411x844|dark": {
+      "status": "done",
+      "evidence": [
+        "probes/mobile-envoyer-411-dark.json",
+        "probes/mobile-envoyer-411x914-dark.json",
+        "shots/mobile-envoyer-411-dark.png",
+        "shots/mobile-envoyer-411x914-dark.png"
+      ],
+      "why": "après correction, émulateur Android (densité 460)",
+      "at": "2026-11-17T19:08:13"
+    },
+    "/mobile-envoyer|411x844|light": {
+      "status": "done",
+      "evidence": [
+        "probes/mobile-envoyer-411-light.json",
+        "probes/mobile-envoyer-411x914-light.json",
+        "shots/mobile-envoyer-411-light.png",
+        "shots/mobile-envoyer-411x914-light.png"
+      ],
+      "why": "après correction, émulateur Android (densité 460)",
+      "at": "2026-11-17T19:08:13"
+    },
+    "/mobile-envoyer|820x900|dark": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:25"
+    },
+    "/mobile-envoyer|820x900|light": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:25"
+    },
+    "/mobile-envoyer|1040x900|dark": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:26"
+    },
+    "/mobile-envoyer|1040x900|light": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:26"
+    },
+    "/mobile-envoyer|1440x900|dark": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:26"
+    },
+    "/mobile-envoyer|1440x900|light": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:26"
+    },
+    "/mobile-recevoir|411x844|dark": {
+      "status": "done",
+      "evidence": [
+        "probes/mobile-recevoir-411x914-dark.json",
+        "shots/mobile-recevoir-411-dark-s1.png",
+        "shots/mobile-recevoir-411-dark.png",
+        "shots/mobile-recevoir-411x914-dark-s1.png",
+        "shots/mobile-recevoir-411x914-dark.png"
+      ],
+      "why": "après correction, émulateur Android (densité 460)",
+      "at": "2026-11-17T19:08:13"
+    },
+    "/mobile-recevoir|411x844|light": {
+      "status": "done",
+      "evidence": [
+        "probes/mobile-recevoir-411x914-light.json",
+        "shots/mobile-recevoir-411-light-s1.png",
+        "shots/mobile-recevoir-411-light.png",
+        "shots/mobile-recevoir-411x914-light-s1.png",
+        "shots/mobile-recevoir-411x914-light.png"
+      ],
+      "why": "après correction, émulateur Android (densité 460)",
+      "at": "2026-11-17T19:08:13"
+    },
+    "/mobile-recevoir|820x900|dark": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:27"
+    },
+    "/mobile-recevoir|820x900|light": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:27"
+    },
+    "/mobile-recevoir|1040x900|dark": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:27"
+    },
+    "/mobile-recevoir|1040x900|light": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:28"
+    },
+    "/mobile-recevoir|1440x900|dark": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:28"
+    },
+    "/mobile-recevoir|1440x900|light": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:28"
+    },
+    "/mobile-historique|411x844|dark": {
+      "status": "done",
+      "evidence": [
+        "probes/mobile-historique-411x914-dark.json",
+        "shots/mobile-historique-411x914-dark.png",
+        "shots/stress-texte200-mobile-historique.png"
+      ],
+      "why": "après correction, émulateur Android (densité 460)",
+      "at": "2026-11-17T19:08:13"
+    },
+    "/mobile-historique|411x844|light": {
+      "status": "done",
+      "evidence": [
+        "probes/mobile-historique-411x914-light.json",
+        "shots/mobile-historique-411x914-light.png",
+        "verifier-apres/mobile/verif2-historique-light.png"
+      ],
+      "why": "après correction, émulateur Android (densité 460)",
+      "at": "2026-11-17T19:08:13"
+    },
+    "/mobile-historique|820x900|dark": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:29"
+    },
+    "/mobile-historique|820x900|light": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:29"
+    },
+    "/mobile-historique|1040x900|dark": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:29"
+    },
+    "/mobile-historique|1040x900|light": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:29"
+    },
+    "/mobile-historique|1440x900|dark": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:30"
+    },
+    "/mobile-historique|1440x900|light": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "écran de téléphone : tablette et grandes largeurs non testées (seul un émulateur téléphone de 411 dp a servi)",
+      "at": "2026-11-17T18:01:30"
+    },
+    "task:/desktop-envoyer|scroll-walk": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "contenu tenant dans l'écran aux tailles testées, sauf texte à 200 % (vu dans les captures de stress)",
+      "at": "2026-11-17T18:01:30"
+    },
+    "task:/desktop-envoyer|focus-walk": {
+      "status": "done",
+      "evidence": [
+        "focus/desktop-envoyer-1040x700-dark.json"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:30"
+    },
+    "task:/desktop-envoyer|hover-and-press": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "survol et appui non opérés (Material 3 par défaut) ; seul le parcours au clavier a été fait",
+      "at": "2026-11-17T18:01:30"
+    },
+    "task:/desktop-envoyer|states-and-data": {
+      "status": "done",
+      "evidence": [
+        "shots/etat-demande-entrante-820x560-dark.png",
+        "shots/etat-echec-820x560-dark.png",
+        "shots/etat-envoyer-appareil-choisi-1040x700-dark.png",
+        "shots/etat-envoyer-avertissement-nom-long-820x560-light.png",
+        "shots/etat-envoyer-en-attente-1040x700-dark.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:31"
+    },
+    "task:/desktop-envoyer|motion": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "animations non décomposées image par image",
+      "at": "2026-11-17T18:01:31"
+    },
+    "task:/desktop-envoyer|stress-text": {
+      "status": "done",
+      "evidence": [
+        "shots/stress-texte200-desktop-envoyer-1040x700-dark.png"
+      ],
+      "why": "texte à 200 % (fontScale 2 sur desktop, réglage Android sur mobile)",
+      "at": "2026-11-17T18:01:31"
+    },
+    "task:/desktop-envoyer|reduced-motion": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "Compose desktop ne lit pas le réglage d'animation de Windows ; l'app desktop n'a pas d'animation en boucle",
+      "at": "2026-11-17T18:01:31"
+    },
+    "task:/desktop-envoyer|forced-colors": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "contraste élevé de Windows non pris en charge par Compose desktop ; non testé",
+      "at": "2026-11-17T18:01:32"
+    },
+    "task:/desktop-envoyer|console-and-network": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "app native : pas de console web ; aucun plantage dans logcat pendant la revue mobile",
+      "at": "2026-11-17T18:01:32"
+    },
+    "task:/desktop-envoyer|letter-reveals": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "sans objet : aucun texte qui apparaît lettre par lettre",
+      "at": "2026-11-17T18:01:32"
+    },
+    "task:/desktop-envoyer|text-pixels": {
+      "status": "done",
+      "evidence": [
+        "probes/"
+      ],
+      "why": "contraste mesuré dans les pixels rendus, pour chaque texte",
+      "at": "2026-11-17T18:01:32"
+    },
+    "task:/desktop-envoyer|floating-bars": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "la barre de transfert desktop et la barre du bas mobile ne recouvrent pas de contenu défilant dans les captures",
+      "at": "2026-11-17T18:01:33"
+    },
+    "task:/desktop-envoyer|toggles": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "pas d'interrupteur sur cet écran",
+      "at": "2026-11-17T18:01:33"
+    },
+    "task:/desktop-recevoir|scroll-walk": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "contenu tenant dans l'écran aux tailles testées, sauf texte à 200 % (vu dans les captures de stress)",
+      "at": "2026-11-17T18:01:33"
+    },
+    "task:/desktop-recevoir|focus-walk": {
+      "status": "done",
+      "evidence": [
+        "focus/desktop-recevoir-1040x700-dark.json"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:33"
+    },
+    "task:/desktop-recevoir|hover-and-press": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "survol et appui non opérés (Material 3 par défaut) ; seul le parcours au clavier a été fait",
+      "at": "2026-11-17T18:01:33"
+    },
+    "task:/desktop-recevoir|states-and-data": {
+      "status": "done",
+      "evidence": [
+        "shots/etat-transfert-en-cours-820x560-dark.png"
+      ],
+      "why": "réception en cours ; pas d'erreur de réception capturée",
+      "at": "2026-11-17T18:01:34"
+    },
+    "task:/desktop-recevoir|motion": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "animations non décomposées image par image",
+      "at": "2026-11-17T18:01:34"
+    },
+    "task:/desktop-recevoir|stress-text": {
+      "status": "done",
+      "evidence": [
+        "shots/stress-texte200-desktop-recevoir-1040x700-dark.png"
+      ],
+      "why": "texte à 200 % (fontScale 2 sur desktop, réglage Android sur mobile)",
+      "at": "2026-11-17T18:01:34"
+    },
+    "task:/desktop-recevoir|reduced-motion": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "Compose desktop ne lit pas le réglage d'animation de Windows ; l'app desktop n'a pas d'animation en boucle",
+      "at": "2026-11-17T18:01:34"
+    },
+    "task:/desktop-recevoir|forced-colors": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "contraste élevé de Windows non pris en charge par Compose desktop ; non testé",
+      "at": "2026-11-17T18:01:35"
+    },
+    "task:/desktop-recevoir|console-and-network": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "app native : pas de console web ; aucun plantage dans logcat pendant la revue mobile",
+      "at": "2026-11-17T18:01:35"
+    },
+    "task:/desktop-recevoir|letter-reveals": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "sans objet : aucun texte qui apparaît lettre par lettre",
+      "at": "2026-11-17T18:01:35"
+    },
+    "task:/desktop-recevoir|text-pixels": {
+      "status": "done",
+      "evidence": [
+        "probes/"
+      ],
+      "why": "contraste mesuré dans les pixels rendus, pour chaque texte",
+      "at": "2026-11-17T18:01:35"
+    },
+    "task:/desktop-recevoir|floating-bars": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "la barre de transfert desktop et la barre du bas mobile ne recouvrent pas de contenu défilant dans les captures",
+      "at": "2026-11-17T18:01:36"
+    },
+    "task:/desktop-recevoir|toggles": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "pas d'interrupteur sur cet écran",
+      "at": "2026-11-17T18:01:36"
+    },
+    "task:/desktop-portail|scroll-walk": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "contenu tenant dans l'écran aux tailles testées, sauf texte à 200 % (vu dans les captures de stress)",
+      "at": "2026-11-17T18:01:36"
+    },
+    "task:/desktop-portail|focus-walk": {
+      "status": "done",
+      "evidence": [
+        "focus/desktop-portail-1040x700-dark.json"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:36"
+    },
+    "task:/desktop-portail|hover-and-press": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "survol et appui non opérés (Material 3 par défaut) ; seul le parcours au clavier a été fait",
+      "at": "2026-11-17T18:01:36"
+    },
+    "task:/desktop-portail|states-and-data": {
+      "status": "done",
+      "evidence": [
+        "shots/etat-portail-ouvert-1440x900-light.png",
+        "shots/etat-portail-ouvert-820x560-dark.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:37"
+    },
+    "task:/desktop-portail|motion": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "animations non décomposées image par image",
+      "at": "2026-11-17T18:01:37"
+    },
+    "task:/desktop-portail|stress-text": {
+      "status": "done",
+      "evidence": [
+        "shots/stress-texte200-desktop-portail-1040x700-dark.png"
+      ],
+      "why": "texte à 200 % (fontScale 2 sur desktop, réglage Android sur mobile)",
+      "at": "2026-11-17T18:01:37"
+    },
+    "task:/desktop-portail|reduced-motion": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "Compose desktop ne lit pas le réglage d'animation de Windows ; l'app desktop n'a pas d'animation en boucle",
+      "at": "2026-11-17T18:01:37"
+    },
+    "task:/desktop-portail|forced-colors": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "contraste élevé de Windows non pris en charge par Compose desktop ; non testé",
+      "at": "2026-11-17T18:01:38"
+    },
+    "task:/desktop-portail|console-and-network": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "app native : pas de console web ; aucun plantage dans logcat pendant la revue mobile",
+      "at": "2026-11-17T18:01:38"
+    },
+    "task:/desktop-portail|letter-reveals": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "sans objet : aucun texte qui apparaît lettre par lettre",
+      "at": "2026-11-17T18:01:38"
+    },
+    "task:/desktop-portail|text-pixels": {
+      "status": "done",
+      "evidence": [
+        "probes/"
+      ],
+      "why": "contraste mesuré dans les pixels rendus, pour chaque texte",
+      "at": "2026-11-17T18:01:38"
+    },
+    "task:/desktop-portail|floating-bars": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "la barre de transfert desktop et la barre du bas mobile ne recouvrent pas de contenu défilant dans les captures",
+      "at": "2026-11-17T18:01:39"
+    },
+    "task:/desktop-portail|toggles": {
+      "status": "done",
+      "evidence": [
+        "shots/etat-portail-ouvert-820x560-dark.png"
+      ],
+      "why": "interrupteur du portail activé : l'écran change",
+      "at": "2026-11-17T18:01:39"
+    },
+    "task:/desktop-historique|scroll-walk": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "contenu tenant dans l'écran aux tailles testées, sauf texte à 200 % (vu dans les captures de stress)",
+      "at": "2026-11-17T18:01:39"
+    },
+    "task:/desktop-historique|focus-walk": {
+      "status": "done",
+      "evidence": [
+        "focus/desktop-historique-1040x700-dark.json"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:39"
+    },
+    "task:/desktop-historique|hover-and-press": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "survol et appui non opérés (Material 3 par défaut) ; seul le parcours au clavier a été fait",
+      "at": "2026-11-17T18:01:39"
+    },
+    "task:/desktop-historique|states-and-data": {
+      "status": "done",
+      "evidence": [
+        "shots/desktop-historique-1040x700-dark.png"
+      ],
+      "why": "liste remplie seulement ; historique vide non capturé",
+      "at": "2026-11-17T18:01:40"
+    },
+    "task:/desktop-historique|motion": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "animations non décomposées image par image",
+      "at": "2026-11-17T18:01:40"
+    },
+    "task:/desktop-historique|stress-text": {
+      "status": "done",
+      "evidence": [
+        "shots/stress-texte200-desktop-historique-1040x700-dark.png"
+      ],
+      "why": "texte à 200 % (fontScale 2 sur desktop, réglage Android sur mobile)",
+      "at": "2026-11-17T18:01:40"
+    },
+    "task:/desktop-historique|reduced-motion": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "Compose desktop ne lit pas le réglage d'animation de Windows ; l'app desktop n'a pas d'animation en boucle",
+      "at": "2026-11-17T18:01:40"
+    },
+    "task:/desktop-historique|forced-colors": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "contraste élevé de Windows non pris en charge par Compose desktop ; non testé",
+      "at": "2026-11-17T18:01:41"
+    },
+    "task:/desktop-historique|console-and-network": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "app native : pas de console web ; aucun plantage dans logcat pendant la revue mobile",
+      "at": "2026-11-17T18:01:41"
+    },
+    "task:/desktop-historique|letter-reveals": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "sans objet : aucun texte qui apparaît lettre par lettre",
+      "at": "2026-11-17T18:01:41"
+    },
+    "task:/desktop-historique|text-pixels": {
+      "status": "done",
+      "evidence": [
+        "probes/"
+      ],
+      "why": "contraste mesuré dans les pixels rendus, pour chaque texte",
+      "at": "2026-11-17T18:01:41"
+    },
+    "task:/desktop-historique|floating-bars": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "la barre de transfert desktop et la barre du bas mobile ne recouvrent pas de contenu défilant dans les captures",
+      "at": "2026-11-17T18:01:42"
+    },
+    "task:/desktop-historique|toggles": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "pas d'interrupteur sur cet écran",
+      "at": "2026-11-17T18:01:42"
+    },
+    "task:/mobile-envoyer|scroll-walk": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "contenu tenant dans l'écran aux tailles testées, sauf texte à 200 % (vu dans les captures de stress)",
+      "at": "2026-11-17T18:01:42"
+    },
+    "task:/mobile-envoyer|focus-walk": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "ni clavier ni TalkBack testés sur Android",
+      "at": "2026-11-17T18:01:42"
+    },
+    "task:/mobile-envoyer|hover-and-press": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "survol et appui non opérés (Material 3 par défaut) ; seul le parcours au clavier a été fait",
+      "at": "2026-11-17T18:01:42"
+    },
+    "task:/mobile-envoyer|states-and-data": {
+      "status": "done",
+      "evidence": [
+        "shots/etat-mobile-saisie-ip-dark.png",
+        "shots/etat-mobile-scanner-light.png",
+        "shots/etat-mobile-theme-dark.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:43"
+    },
+    "task:/mobile-envoyer|motion": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "animations non décomposées image par image",
+      "at": "2026-11-17T18:01:43"
+    },
+    "task:/mobile-envoyer|stress-text": {
+      "status": "done",
+      "evidence": [
+        "shots/stress-texte200-mobile-envoyer.png"
+      ],
+      "why": "texte à 200 % (fontScale 2 sur desktop, réglage Android sur mobile)",
+      "at": "2026-11-17T18:01:43"
+    },
+    "task:/mobile-envoyer|reduced-motion": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "pas d'animation en boucle sur cet écran",
+      "at": "2026-11-17T18:01:43"
+    },
+    "task:/mobile-envoyer|forced-colors": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "contraste élevé de Windows non pris en charge par Compose desktop ; non testé",
+      "at": "2026-11-17T18:01:44"
+    },
+    "task:/mobile-envoyer|console-and-network": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "app native : pas de console web ; aucun plantage dans logcat pendant la revue mobile",
+      "at": "2026-11-17T18:01:44"
+    },
+    "task:/mobile-envoyer|letter-reveals": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "sans objet : aucun texte qui apparaît lettre par lettre",
+      "at": "2026-11-17T18:01:44"
+    },
+    "task:/mobile-envoyer|text-pixels": {
+      "status": "done",
+      "evidence": [
+        "probes/"
+      ],
+      "why": "contraste mesuré dans les pixels rendus, pour chaque texte",
+      "at": "2026-11-17T18:01:44"
+    },
+    "task:/mobile-envoyer|floating-bars": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "la barre de transfert desktop et la barre du bas mobile ne recouvrent pas de contenu défilant dans les captures",
+      "at": "2026-11-17T18:01:45"
+    },
+    "task:/mobile-envoyer|toggles": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "pas d'interrupteur sur cet écran",
+      "at": "2026-11-17T18:01:45"
+    },
+    "task:/mobile-recevoir|scroll-walk": {
+      "status": "done",
+      "evidence": [
+        "shots/etat-mobile-portail-ouvert-light-s2.png",
+        "shots/mobile-recevoir-411x914-dark-s1.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:45"
+    },
+    "task:/mobile-recevoir|focus-walk": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "ni clavier ni TalkBack testés sur Android",
+      "at": "2026-11-17T18:01:45"
+    },
+    "task:/mobile-recevoir|hover-and-press": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "survol et appui non opérés (Material 3 par défaut) ; seul le parcours au clavier a été fait",
+      "at": "2026-11-17T18:01:45"
+    },
+    "task:/mobile-recevoir|states-and-data": {
+      "status": "done",
+      "evidence": [
+        "shots/etat-mobile-portail-ouvert-light.png"
+      ],
+      "why": "",
+      "at": "2026-11-17T18:01:46"
+    },
+    "task:/mobile-recevoir|motion": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "animations non décomposées image par image",
+      "at": "2026-11-17T18:01:46"
+    },
+    "task:/mobile-recevoir|stress-text": {
+      "status": "done",
+      "evidence": [
+        "shots/stress-texte200-mobile-recevoir.png"
+      ],
+      "why": "texte à 200 % (fontScale 2 sur desktop, réglage Android sur mobile)",
+      "at": "2026-11-17T18:01:46"
+    },
+    "task:/mobile-recevoir|reduced-motion": {
+      "status": "done",
+      "evidence": [
+        "shots/mobile-recevoir-animation-normale.png",
+        "shots/mobile-recevoir-animation-supprimee.png"
+      ],
+      "why": "réglage Android de suppression des animations : 8 833 pixels changent en 0,4 s avant, 0 après",
+      "at": "2026-11-17T18:01:47"
+    },
+    "task:/mobile-recevoir|forced-colors": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "contraste élevé de Windows non pris en charge par Compose desktop ; non testé",
+      "at": "2026-11-17T18:01:47"
+    },
+    "task:/mobile-recevoir|console-and-network": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "app native : pas de console web ; aucun plantage dans logcat pendant la revue mobile",
+      "at": "2026-11-17T18:01:47"
+    },
+    "task:/mobile-recevoir|letter-reveals": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "sans objet : aucun texte qui apparaît lettre par lettre",
+      "at": "2026-11-17T18:01:47"
+    },
+    "task:/mobile-recevoir|text-pixels": {
+      "status": "done",
+      "evidence": [
+        "probes/"
+      ],
+      "why": "contraste mesuré dans les pixels rendus, pour chaque texte",
+      "at": "2026-11-17T18:01:47"
+    },
+    "task:/mobile-recevoir|floating-bars": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "la barre de transfert desktop et la barre du bas mobile ne recouvrent pas de contenu défilant dans les captures",
+      "at": "2026-11-17T18:01:48"
+    },
+    "task:/mobile-recevoir|toggles": {
+      "status": "done",
+      "evidence": [
+        "shots/etat-mobile-portail-ouvert-light.png"
+      ],
+      "why": "interrupteur du portail activé : l'écran change",
+      "at": "2026-11-17T18:01:48"
+    },
+    "task:/mobile-historique|scroll-walk": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "contenu tenant dans l'écran aux tailles testées, sauf texte à 200 % (vu dans les captures de stress)",
+      "at": "2026-11-17T18:01:48"
+    },
+    "task:/mobile-historique|focus-walk": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "ni clavier ni TalkBack testés sur Android",
+      "at": "2026-11-17T18:01:48"
+    },
+    "task:/mobile-historique|hover-and-press": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "survol et appui non opérés (Material 3 par défaut) ; seul le parcours au clavier a été fait",
+      "at": "2026-11-17T18:01:49"
+    },
+    "task:/mobile-historique|states-and-data": {
+      "status": "done",
+      "evidence": [
+        "shots/mobile-historique-411x914-light.png"
+      ],
+      "why": "historique vide seulement ; liste remplie non capturée",
+      "at": "2026-11-17T18:01:49"
+    },
+    "task:/mobile-historique|motion": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "animations non décomposées image par image",
+      "at": "2026-11-17T18:01:49"
+    },
+    "task:/mobile-historique|stress-text": {
+      "status": "done",
+      "evidence": [
+        "shots/stress-texte200-mobile-historique.png"
+      ],
+      "why": "texte à 200 % (fontScale 2 sur desktop, réglage Android sur mobile)",
+      "at": "2026-11-17T18:01:49"
+    },
+    "task:/mobile-historique|reduced-motion": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "pas d'animation en boucle sur cet écran",
+      "at": "2026-11-17T18:01:50"
+    },
+    "task:/mobile-historique|forced-colors": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "contraste élevé de Windows non pris en charge par Compose desktop ; non testé",
+      "at": "2026-11-17T18:01:50"
+    },
+    "task:/mobile-historique|console-and-network": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "app native : pas de console web ; aucun plantage dans logcat pendant la revue mobile",
+      "at": "2026-11-17T18:01:50"
+    },
+    "task:/mobile-historique|letter-reveals": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "sans objet : aucun texte qui apparaît lettre par lettre",
+      "at": "2026-11-17T18:01:50"
+    },
+    "task:/mobile-historique|text-pixels": {
+      "status": "done",
+      "evidence": [
+        "probes/"
+      ],
+      "why": "contraste mesuré dans les pixels rendus, pour chaque texte",
+      "at": "2026-11-17T18:01:50"
+    },
+    "task:/mobile-historique|floating-bars": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "la barre de transfert desktop et la barre du bas mobile ne recouvrent pas de contenu défilant dans les captures",
+      "at": "2026-11-17T18:01:51"
+    },
+    "task:/mobile-historique|toggles": {
+      "status": "skipped",
+      "evidence": [],
+      "why": "pas d'interrupteur sur cet écran",
+      "at": "2026-11-17T18:01:51"
+    }
+  }
+}

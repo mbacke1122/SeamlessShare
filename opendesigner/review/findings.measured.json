@@ -1,0 +1,50 @@
+{
+ "made": "2026-11-17T19:08:12",
+ "system": null,
+ "probes": 78,
+ "inputs": [
+  "sonde native après correction (desktop + Android)",
+  "vérificateur indépendant : verifier-apres/"
+ ],
+ "findings": [
+  {
+   "id": "M-MS02-0006",
+   "case": "MS-02",
+   "severity": "info",
+   "basis": "measured",
+   "title": "Quatre graisses de police utilisées (400, 500, 600, 700)",
+   "where": [
+    "desktop · tous les écrans"
+   ],
+   "measured": "400, 500, 600 et 700, dont 500 et 600 côte à côte ; 7 tailles (12 à 36 sp)",
+   "expected": "trois graisses au plus : une pratique, pas une règle",
+   "evidence": [
+    "probes/"
+   ],
+   "fix": "réduire à 400 / 600 / 700 lors de la refonte typographique (direction « Signal »)",
+   "standard": null,
+   "status": "confirmed",
+   "decided": "judgment"
+  },
+  {
+   "id": "M-ST13-0010",
+   "case": "ST-13",
+   "severity": "warn",
+   "basis": "measured",
+   "title": "Libellés de la barre du bas (Android) plafonnés à 150 % de la taille de texte",
+   "where": [
+    "mobile · barre de navigation · texte 200 %"
+   ],
+   "measured": "libellé entier sur une ligne, 1,52 fois sa largeur normale (vérificateur) ; le reste de l'écran suit 200 %",
+   "expected": "WCAG 1.4.4 demande 200 % sans perte : rien n'est perdu ici, mais un auditeur strict pourrait refuser le plafond",
+   "evidence": [
+    "verifier-apres/mobile/verif2-texte200-envoyer.json",
+    "verifier-apres/mobile/crop-texte200-barre-nav.png"
+   ],
+   "fix": "si un audit l'exige : libellé seulement sous l'onglet actif au-delà de 150 %, ou barre à icônes avec libellés en infobulle",
+   "standard": "WCAG 1.4.4",
+   "status": "confirmed",
+   "decided": "judgment"
+  }
+ ]
+}

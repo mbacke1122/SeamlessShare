@@ -1,0 +1,222 @@
+{
+  "findings": [
+    {
+      "id": "H-001",
+      "case": "IN-02",
+      "severity": "error",
+      "basis": "operated",
+      "title": "Le focus clavier arrive sur des boutons invisibles (Ouvrir, Afficher dans le dossier, Retirer) dans les listes de fichiers",
+      "where": [
+        "desktop · Historique et Recevoir · 1040x700 · sombre"
+      ],
+      "measured": null,
+      "expected": "un indicateur de focus visible à chaque arrêt de Tab (WCAG 2.4.7) : ici 0 % des pixels changent autour du bouton focalisé, car les actions ont une opacité de 0 hors survol",
+      "evidence": [
+        "focus/desktop-historique-1040x700-dark.json",
+        "focus/desktop-recevoir-1040x700-dark.json"
+      ],
+      "fix": "DesktopMainScreen.kt, HistoryRow : afficher les actions quand la ligne a le focus (onFocusChanged sur la ligne, ou collectIsFocusedAsState) en plus du survol, ou les laisser visibles en gris",
+      "standard": null,
+      "status": "confirmed",
+      "at": "2026-11-17T18:00:05"
+    },
+    {
+      "id": "H-002",
+      "case": "ST-13",
+      "severity": "error",
+      "basis": "seen",
+      "title": "Le bouton « Choisir un dossier… » se casse sur 4 lignes dans la fenêtre minimale",
+      "where": [
+        "desktop · Envoyer · 820x560 · clair et sombre"
+      ],
+      "measured": null,
+      "expected": "un libellé de bouton sur une ligne (la sonde mesure 4 lignes pour ce texte)",
+      "evidence": [
+        "shots/desktop-envoyer-820x560-light.png",
+        "shots/desktop-envoyer-820x560-dark.png",
+        "probes/desktop-envoyer-820x560-dark.json"
+      ],
+      "fix": "DesktopMainScreen.kt, DropZone : empiler les deux boutons en colonne sous une largeur donnée (BoxWithConstraints) ou utiliser FlowRow ; la liste d'appareils (300 dp fixes) peut aussi rétrécir",
+      "standard": null,
+      "status": "confirmed",
+      "at": "2026-11-17T18:00:05"
+    },
+    {
+      "id": "H-003",
+      "case": "ST-12",
+      "severity": "error",
+      "basis": "seen",
+      "title": "Avec le texte à 200 %, « Envoyer le texte du presse-papiers » est coupé en bas de la zone de dépôt et « Choisir un dossier… » se casse au milieu des mots",
+      "where": [
+        "desktop · Envoyer · 1040x700 · sombre · texte 200 %"
+      ],
+      "measured": null,
+      "expected": "aucun contenu perdu à 200 % (WCAG 1.4.4)",
+      "evidence": [
+        "shots/stress-texte200-desktop-envoyer-1040x700-dark.png"
+      ],
+      "fix": "DesktopMainScreen.kt, DropZone : rendre la colonne défilable (verticalScroll) au lieu de la centrer dans une hauteur fixe",
+      "standard": null,
+      "status": "confirmed",
+      "at": "2026-11-17T18:00:05"
+    },
+    {
+      "id": "H-004",
+      "case": "ST-13",
+      "severity": "error",
+      "basis": "seen",
+      "title": "Avec le texte à 200 %, l'onglet « Historique » de la barre du bas se coupe au milieu du mot (« Historiqu / e »)",
+      "where": [
+        "mobile · barre de navigation · 411 dp · texte 200 % (réglage Android)"
+      ],
+      "measured": null,
+      "expected": "un libellé d'onglet entier, sur une ligne (WCAG 1.4.4)",
+      "evidence": [
+        "shots/stress-texte200-mobile-envoyer.png",
+        "shots/stress-texte200-mobile-recevoir-s1.png"
+      ],
+      "fix": "SeamlessShareApp.kt, NavigationBarItem : label = { Text(..., maxLines = 1, softWrap = false) } avec une taille plafonnée, ou alwaysShowLabel = false au-delà d'un certain fontScale",
+      "standard": null,
+      "status": "confirmed",
+      "at": "2026-11-17T18:00:05"
+    },
+    {
+      "id": "H-005",
+      "case": "ST-16",
+      "severity": "warn",
+      "basis": "operated",
+      "title": "Premier scan de QR code : message brut de Google en anglais, en rouge (« Waiting for the Barcode UI module to be downloaded. »)",
+      "where": [
+        "mobile · Envoyer · 411 dp · clair, premier usage"
+      ],
+      "measured": null,
+      "expected": "un message en français qui dit quoi faire : « Le lecteur de QR code s'installe. Réessayez dans quelques secondes. »",
+      "evidence": [
+        "shots/etat-mobile-scanner-light.png"
+      ],
+      "fix": "Platform.android.kt, rememberQrScanner : traduire les échecs connus (module en cours de téléchargement, caméra refusée) au lieu de transmettre e.message",
+      "standard": null,
+      "status": "confirmed",
+      "at": "2026-11-17T18:00:06"
+    },
+    {
+      "id": "H-006",
+      "case": "ST-13",
+      "severity": "info",
+      "basis": "seen",
+      "title": "Chemins et noms de fichiers longs coupés par « … » sans moyen de lire la fin",
+      "where": [
+        "desktop · Recevoir (dossier de réception), Portail web (fichiers partagés)"
+      ],
+      "measured": null,
+      "expected": "le texte complet accessible (infobulle ou passage à la ligne)",
+      "evidence": [
+        "shots/etat-transfert-en-cours-820x560-dark.png",
+        "shots/stress-texte200-desktop-portail-1040x700-dark.png"
+      ],
+      "fix": "DesktopMainScreen.kt : WithTooltip autour du chemin (InfoRow) et des noms de fichiers partagés, comme dans l'historique",
+      "standard": null,
+      "status": "confirmed",
+      "at": "2026-11-17T18:00:06"
+    },
+    {
+      "id": "H-007",
+      "case": "IN-02",
+      "severity": "error",
+      "basis": "operated",
+      "title": "Le focus clavier est presque invisible partout sur desktop : seul un léger voile Material marque l'élément actif",
+      "where": [
+        "desktop · navigation, boutons, lignes d'appareils, dialogues · sombre et clair (vérificateur)"
+      ],
+      "measured": null,
+      "expected": "un indicateur visible (WCAG 2.4.7), avec 3:1 de contraste comme repère (1.4.11) ; mesuré : 1,12 à 1,34:1 entre l'état focalisé et non focalisé (Fermer, Annuler, Refuser : 1,12 à 1,13:1)",
+      "evidence": [
+        "verifier/v-envoyer-light-focus.json",
+        "verifier/v-theme-dialog-dark-focus.json",
+        "verifier/v-saisie-ip-dark-focus.json",
+        "verifier/v-demande-entrante-dark-focus.json"
+      ],
+      "fix": "DesktopMainScreen.kt : un anneau de focus net (Modifier.border de 2 dp en primary quand l'élément a le focus, via onFocusChanged ou une indication personnalisée) sur les éléments cliquables",
+      "standard": null,
+      "status": "confirmed",
+      "at": "2026-11-17T18:11:28"
+    },
+    {
+      "id": "H-008",
+      "case": "ST-12",
+      "severity": "error",
+      "basis": "seen",
+      "title": "Avec le texte à 200 %, le dialogue Thème perd son bouton « Fermer »",
+      "where": [
+        "desktop · 820x560 · texte 200 % ; mobile · 411 dp · texte 200 % (vérificateur)"
+      ],
+      "measured": null,
+      "expected": "aucun contrôle perdu à 200 % (WCAG 1.4.4) ; le dialogue ne défile pas. Retour arrière le ferme encore sur Android ; Échap non testé sur desktop",
+      "evidence": [
+        "verifier/v-theme-dialog-820x560-texte200-dark.png",
+        "verifier/mobile/verif-texte200-theme-dialog-dark.png"
+      ],
+      "fix": "SeamlessShareApp.kt, ThemeSelectionDialog : Column défilable (verticalScroll) pour la liste, avec Fermer hors de la zone qui défile",
+      "standard": null,
+      "status": "confirmed",
+      "at": "2026-11-17T18:11:28"
+    },
+    {
+      "id": "H-009",
+      "case": "ST-13",
+      "severity": "error",
+      "basis": "seen",
+      "title": "Avec le texte à 200 % dans la fenêtre minimale, le port est coupé dans Recevoir (« 192.168.1.5 •… »)",
+      "where": [
+        "desktop · Recevoir · 820x560 · sombre · texte 200 % (vérificateur)"
+      ],
+      "measured": null,
+      "expected": "l'adresse et le port lisibles en entier (WCAG 1.4.4) : le port sert à l'envoi manuel",
+      "evidence": [
+        "verifier/v-texte200-recevoir-820x560-dark.png"
+      ],
+      "fix": "DesktopMainScreen.kt, InfoRow : laisser l'adresse passer à la ligne au lieu de l'ellipse",
+      "standard": null,
+      "status": "confirmed",
+      "at": "2026-11-17T18:11:28"
+    },
+    {
+      "id": "H-010",
+      "case": "IN-03",
+      "severity": "info",
+      "basis": "inferred",
+      "title": "Les lignes de choix de thème n'exposent ni rôle ni état sélectionné",
+      "where": [
+        "desktop et mobile · dialogue Thème (vérificateur)"
+      ],
+      "measured": null,
+      "expected": "un groupe de boutons radio (Role.RadioButton, selected) pour que le lecteur d'écran annonce le choix",
+      "evidence": [
+        "verifier/v-theme-dialog-1040x700-dark.json"
+      ],
+      "fix": "SeamlessShareApp.kt, ThemeSelectionDialog : Modifier.selectable(selected, role = Role.RadioButton) sur chaque ligne",
+      "standard": null,
+      "status": "unverified",
+      "at": "2026-11-17T18:11:28"
+    },
+    {
+      "id": "H-011",
+      "case": "ST-10",
+      "severity": "info",
+      "basis": "seen",
+      "title": "Sur Android, changer la taille du texte ou de la fenêtre ramène à l'onglet Envoyer",
+      "where": [
+        "mobile (vérificateur)"
+      ],
+      "measured": null,
+      "expected": "l'onglet ouvert est conservé",
+      "evidence": [
+        "verifier/mobile/verif-large-2400x1600-recevoir.png"
+      ],
+      "fix": "SeamlessShareApp.kt : rememberSaveable au lieu de remember pour selectedTab",
+      "standard": null,
+      "status": "confirmed",
+      "at": "2026-11-17T18:11:29"
+    }
+  ]
+}
