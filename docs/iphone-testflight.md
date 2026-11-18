@@ -53,7 +53,7 @@ Ces secrets ne sont jamais visibles, même dans les journaux de build.
 
 ## 6. Lancer une build
 
-- **À chaque push** sur `main` ou une branche `feat/...`, GitHub vérifie que l'app iPhone compile
+- **À chaque push** sur `main`, GitHub vérifie que l'app iPhone compile
   (build pour le simulateur, sans signature). Rien n'est envoyé à Apple.
 - **Pour l'envoyer sur ton iPhone** : onglet **Actions** › **iPhone** › **Run workflow** › laisse
   « Envoyer la build sur TestFlight » coché › **Run workflow**.

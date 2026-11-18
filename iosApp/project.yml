@@ -41,6 +41,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.aistudio.seamlessshare
         PRODUCT_NAME: SeamlessShare
         TARGETED_DEVICE_FAMILY: "1"
+        # Le framework Kotlin n'est construit que pour les simulateurs Apple Silicon (iosSimulatorArm64).
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
         ENABLE_USER_SCRIPT_SANDBOXING: false

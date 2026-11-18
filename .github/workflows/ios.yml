@@ -1,5 +1,5 @@
 # Build de l'app iPhone sur les Mac de GitHub.
-# - À chaque push : compilation pour le simulateur (vérifie que le code Kotlin et Swift compile).
+# - À chaque push sur main : compilation pour le simulateur (vérifie que le code Kotlin et Swift compile).
 # - Lancement manuel (onglet Actions › iPhone › Run workflow) : archive signée et envoi sur TestFlight.
 # Secrets nécessaires pour TestFlight : APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8
 # (voir docs/iphone-testflight.md).
@@ -7,7 +7,9 @@ name: iPhone
 
 on:
   push:
-    branches: [main, "feat/**"]
+    # Une seule build automatique par push (les minutes Mac comptent x10 sur un dépôt privé) ;
+    # les autres branches se vérifient avec « Run workflow ».
+    branches: [main]
     paths:
       - "iosApp/**"
       - "sharedapp/**"
@@ -33,14 +35,14 @@ jobs:
       PROJECT: iosApp/SeamlessShare.xcodeproj
       SCHEME: SeamlessShare
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       - name: Outils
         run: |
