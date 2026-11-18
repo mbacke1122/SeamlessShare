@@ -5,11 +5,32 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+@OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
 kotlin {
+    // « jvmShared » regroupe le code qui utilise encore des API Java (protocole, crypto, portail,
+    // écrans Android) : il est partagé par Android et le desktop, mais pas compilé pour iOS.
+    // commonMain ne garde que du Kotlin pur, compilé aussi pour l'iPhone.
+    applyDefaultHierarchyTemplate {
+        common {
+            group("jvmShared") {
+                withAndroidTarget()
+                withJvm()
+            }
+        }
+    }
+
     androidTarget {
         publishLibraryVariants("release")
     }
-    jvm("desktop") // Cible Windows
+    jvm("desktop") // Cible Windows (et bientôt macOS)
+
+    // iPhone : un framework statique « SharedApp » intégré au projet Xcode (iosApp/).
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "SharedApp"
+            isStatic = true
+        }
+    }
 
     sourceSets {
         val commonMain by getting {
@@ -22,6 +43,11 @@ kotlin {
                 implementation(compose.ui)
                 implementation(compose.components.resources)
                 implementation(libs.kotlinx.coroutines.core)
+            }
+        }
+        val jvmSharedMain by getting {
+            dependencies {
+                // Génération des QR codes (bibliothèque Java).
                 implementation(libs.zxing.core)
             }
         }

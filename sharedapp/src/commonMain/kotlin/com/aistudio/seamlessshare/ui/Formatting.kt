@@ -1,11 +1,23 @@
 package com.aistudio.seamlessshare.ui
 
-import java.util.Locale
+import kotlin.math.floor
 
-// Formats d'affichage partagés par Android et le desktop : une seule source pour les unités,
-// les statuts et le code de vérification, afin que les deux applications disent la même chose.
+// Formats d'affichage partagés par Android, le desktop et l'iPhone : une seule source pour les
+// unités, les statuts et le code de vérification, afin que les applications disent la même chose.
+// Écrits en Kotlin pur (sans java.util) pour compiler aussi sur iOS.
 
-private val french = Locale.FRANCE
+/** Nombre à la française, arrondi au plus proche : « 4,6 », « 774 ». */
+private fun frenchNumber(value: Double, decimals: Int): String {
+    if (decimals == 0) return floor(value + 0.5).toLong().toString()
+    val tenths = floor(value * 10 + 0.5).toLong()
+    return "${tenths / 10},${tenths % 10}"
+}
+
+/** Heure actuelle en millisecondes depuis 1970. */
+expect fun currentTimeMillis(): Long
+
+/** Date courte du calendrier local : « 12/11/2026 ». */
+internal expect fun formatShortDate(timestamp: Long): String
 
 /** Taille en unités françaises : « 812 Mo », « 4,6 Mo », « 2,3 Ko ». */
 fun formatFileSize(bytes: Long): String {
@@ -17,8 +29,7 @@ fun formatFileSize(bytes: Long): String {
         value /= 1024
         unit++
     }
-    val pattern = if (value >= 100) "%.0f %s" else "%.1f %s"
-    return String.format(french, pattern, value, units[unit])
+    return "${frenchNumber(value, if (value >= 100) 0 else 1)} ${units[unit]}"
 }
 
 /** « 300 Mo sur 812 Mo » */
@@ -31,8 +42,7 @@ fun formatProgressBytes(done: Long, total: Long): String =
  */
 fun formatSpeed(megabitsPerSecond: Float): String {
     val megabytes = megabitsPerSecond / 8f
-    return if (megabytes >= 10) String.format(french, "%.0f Mo/s", megabytes)
-    else String.format(french, "%.1f Mo/s", megabytes)
+    return "${frenchNumber(megabytes.toDouble(), if (megabytes >= 10) 0 else 1)} Mo/s"
 }
 
 /** « ~42 s », « ~3 min 10 s », « ~1 h 05 » ; vide si inconnu. */
@@ -43,7 +53,7 @@ fun formatEta(seconds: Long): String = when {
         val s = seconds % 60
         if (s == 0L) "~${seconds / 60} min" else "~${seconds / 60} min $s s"
     }
-    else -> String.format(french, "~%d h %02d", seconds / 3600, (seconds % 3600) / 60)
+    else -> "~${seconds / 3600} h ${((seconds % 3600) / 60).toString().padStart(2, '0')}"
 }
 
 /** Code de vérification groupé par trois chiffres, plus facile à comparer : « 482 915 ». */
@@ -74,7 +84,7 @@ fun transferStatusLabel(status: String, direction: String): String = when (statu
 }
 
 /** Date relative courte : « à l'instant », « il y a 5 min », « hier », « 12/11 ». */
-fun formatRelativeTime(timestamp: Long, now: Long = System.currentTimeMillis()): String {
+fun formatRelativeTime(timestamp: Long, now: Long = currentTimeMillis()): String {
     val delta = (now - timestamp).coerceAtLeast(0)
     val minutes = delta / 60_000
     val hours = minutes / 60
@@ -85,7 +95,7 @@ fun formatRelativeTime(timestamp: Long, now: Long = System.currentTimeMillis()):
         hours < 24 -> "il y a $hours h"
         days < 2 -> "hier"
         days < 7 -> "il y a $days jours"
-        else -> java.text.SimpleDateFormat("dd/MM/yyyy", french).format(java.util.Date(timestamp))
+        else -> formatShortDate(timestamp)
     }
 }
 
@@ -93,5 +103,6 @@ fun formatRelativeTime(timestamp: Long, now: Long = System.currentTimeMillis()):
 fun platformLabel(platform: String?): String = when (platform) {
     "android" -> "Téléphone Android"
     "desktop" -> "Ordinateur"
+    "ios" -> "iPhone"
     else -> "Appareil"
 }

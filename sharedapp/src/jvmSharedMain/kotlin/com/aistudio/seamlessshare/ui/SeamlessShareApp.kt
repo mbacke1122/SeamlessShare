@@ -183,22 +183,6 @@ private fun ThemeButton(onClick: () -> Unit) {
     }
 }
 
-/**
- * Couleurs d'interrupteur lisibles : à l'arrêt, la bordure et la pastille prennent
- * onSurfaceVariant au lieu d'outline, trop pâle pour être vue (3:1 minimum).
- */
-@Composable
-fun readableSwitchColors() = SwitchDefaults.colors(
-    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant
-)
-
-/** Icône selon le type d'appareil annoncé lors de la découverte. */
-fun deviceIcon(platform: String?): ImageVector = when (platform) {
-    "android" -> Icons.Outlined.Smartphone
-    "desktop" -> Icons.Outlined.Computer
-    else -> Icons.Outlined.Devices
-}
 
 @Composable
 private fun SectionLabel(text: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {

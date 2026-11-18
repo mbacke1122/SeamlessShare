@@ -31,3 +31,9 @@ debug.keystore.base64
 /opendesigner/review/verifier/
 /opendesigner/review/verifier-apres/
 /opendesigner/review/signal/
+
+# Projet Xcode régénéré par XcodeGen (iosApp/project.yml) et fichiers de build iOS.
+/iosApp/*.xcodeproj/
+/iosApp/build/
+xcuserdata/
+/iosApp/SeamlessShare/Info.plist

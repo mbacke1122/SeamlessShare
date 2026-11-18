@@ -40,7 +40,24 @@ import com.aistudio.seamlessshare.viewmodel.ActiveTransferState
 import kotlin.math.cos
 import kotlin.math.sin
 
-// Composants de la direction « Signal », communs au desktop et au mobile.
+// Composants de la direction « Signal », communs au desktop, à Android et à l'iPhone.
+
+/**
+ * Couleurs d'interrupteur lisibles : à l'arrêt, la bordure et la pastille prennent
+ * onSurfaceVariant au lieu d'outline, trop pâle pour être vue (3:1 minimum).
+ */
+@Composable
+fun readableSwitchColors() = SwitchDefaults.colors(
+    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    uncheckedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant
+)
+
+/** Icône selon le type d'appareil annoncé lors de la découverte. */
+fun deviceIcon(platform: String?): androidx.compose.ui.graphics.vector.ImageVector = when (platform) {
+    "android", "ios" -> Icons.Outlined.Smartphone
+    "desktop" -> Icons.Outlined.Computer
+    else -> Icons.Outlined.Devices
+}
 
 /** Couleurs d'un élément mis en avant : le vert du logo plein, en sombre comme en clair. */
 @Composable
